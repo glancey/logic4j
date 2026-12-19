@@ -40,6 +40,13 @@ import java.util.regex.Pattern;
  * <p>Whitespace between tokens is tolerated. A symbol beginning with
  * {@value Relation_Symbol#PREFIX} is always treated as a relation (formula)
  * rather than an operation (term).</p>
+ *
+ * <p>The structural list wrappers {@link Term_List} and
+ * {@link io.github.logic4j.constructs.Formula_List} are intentionally out of
+ * scope: {@link #parse(String)} reads a single top-level {@link Term} or
+ * {@link Formula}. {@code Term_List} appears only internally as an operation's
+ * or relation's comma-separated argument list, and a bare, space-separated list
+ * of terms or formulas is not an accepted top-level input.</p>
  */
 public final class ConstructParser {
 
