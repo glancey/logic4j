@@ -15,8 +15,14 @@ class Operation_SymbolTest {
     }
 
     @Test
-    void rejectsNonPositiveArity() {
-        assertThrows(IllegalArgumentException.class, () -> new Operation_Symbol("f", 0));
+    void acceptsZeroArity() {
+        // arity 0 denotes a nullary operation (an individual constant)
+        Operation_Symbol f = new Operation_Symbol("f", 0);
+        assertEquals(0, f.arity());
+    }
+
+    @Test
+    void rejectsNegativeArity() {
         assertThrows(IllegalArgumentException.class, () -> new Operation_Symbol("f", -1));
     }
 

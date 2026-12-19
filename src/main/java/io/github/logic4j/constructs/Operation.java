@@ -8,8 +8,9 @@ import java.util.stream.Collectors;
  * arity {@code m} applied to {@code m} argument {@link Term}s, rendered as
  * {@code operator(t1, ..., tm)}.
  *
- * <p>The operator's arity must be {@code > 0} (guaranteed by
- * {@link Operation_Symbol}) and the number of arguments must equal it.</p>
+ * <p>The operator's arity must be {@code > 0} (an arity of {@code 0} denotes an
+ * {@link io.github.logic4j.primitives.Individual_Constant}, not an operation)
+ * and the number of arguments must equal it.</p>
  *
  * @param operator  the operation symbol being applied
  * @param arguments the {@code m} argument terms
@@ -22,6 +23,10 @@ public record Operation(Operation_Symbol operator, Term_List arguments) implemen
         }
         if (arguments == null) {
             throw new IllegalArgumentException("arguments must not be null");
+        }
+        if (operator.arity() <= 0) {
+            throw new IllegalArgumentException(
+                    "an operation's arity must be positive: " + operator.arity());
         }
         if (arguments.terms().size() != operator.arity()) {
             throw new IllegalArgumentException(

@@ -46,6 +46,13 @@ class OperationTest {
     }
 
     @Test
+    void rejectsZeroArityOperator() {
+        // an arity-0 symbol is an individual constant, not an operation
+        assertThrows(IllegalArgumentException.class,
+                () -> new Operation(new Operation_Symbol("f", 0), args()));
+    }
+
+    @Test
     void equalsAndHashCode() {
         Operation a = new Operation(new Operation_Symbol("f", 1), args(new Constant("c")));
         Operation b = new Operation(new Operation_Symbol("f", 1), args(new Constant("c")));

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>logic4j — term &amp; formula checker</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            max-width: 680px;
+            margin: 3rem auto;
+            padding: 0 1rem;
+            line-height: 1.5;
+        }
+        h1 { margin-bottom: 0.25rem; }
+        p.sub { margin-top: 0; color: #666; }
+        .palette { margin: 0.75rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .palette button {
+            font-size: 1.1rem;
+            padding: 0.3rem 0.6rem;
+            cursor: pointer;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            background: #f4f4f4;
+        }
+        .palette button:hover { background: #e7e7e7; }
+        form { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+        #input {
+            flex: 1;
+            font-size: 1.1rem;
+            padding: 0.6rem 0.7rem;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+        }
+        #submit {
+            font-size: 1.05rem;
+            padding: 0.6rem 1.1rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: #2d6cdf;
+            color: #fff;
+        }
+        #submit:hover { background: #265fc4; }
+        #result {
+            margin-top: 1.25rem;
+            padding: 1rem;
+            border-radius: 8px;
+            display: none;
+            white-space: pre-wrap;
+        }
+        #result.ok { display: block; background: #e7f6ea; border: 1px solid #58b368; }
+        #result.err { display: block; background: #fdecea; border: 1px solid #e0695f; }
+        #result .type { font-weight: 600; }
+        #result code { font-size: 1.05rem; }
+        .examples { margin-top: 2rem; font-size: 0.95rem; color: #555; }
+        .examples code { cursor: pointer; text-decoration: underline dotted; }
+    </style>
+</head>
+<body>
+<h1>logic4j</h1>
+<p class="sub">Enter a first-order-logic <strong>term</strong> or <strong>formula</strong>, then submit to check its type.</p>
+
+<div class="palette" aria-label="Insert a symbol">
+    <button type="button" data-insert="∧" title="and">∧</button>
+    <button type="button" data-insert="∨" title="or">∨</button>
+    <button type="button" data-insert="→" title="if">→</button>
+    <button type="button" data-insert="↔" title="iff">↔</button>
+    <button type="button" data-insert="~" title="not">~</button>
+    <button type="button" data-insert="∀" title="for each">∀</button>
+    <button type="button" data-insert="∃" title="exists">∃</button>
+    <button type="button" data-insert="=" title="equals">=</button>
+    <button type="button" data-insert="(" title="left parenthesis">(</button>
+    <button type="button" data-insert=")" title="right parenthesis">)</button>
+</div>
+
+<form id="form">
+    <input id="input" type="text" autocomplete="off" autofocus
+           placeholder="e.g. (c = d)  or  r_p(X)  or  (∀Xr_p(X))">
+    <button id="submit" type="submit">Submit</button>
+</form>
+
+<div id="result" role="status" aria-live="polite"></div>
+
+<div class="examples">
+    <p>Examples (click to try):</p>
+    <ul>
+        <li><code>X</code> — a variable term</li>
+        <li><code>c</code> — a constant term</li>
+        <li><code>f(c, X)</code> — an operation term</li>
+        <li><code>(c = d)</code> — a comparative formula</li>
+        <li><code>r_p(X)</code> — a relation formula</li>
+        <li><code>~(c = d)</code> — a negated formula</li>
+        <li><code>(r_p(c) ∧ r_q(d))</code> — a logical formula</li>
+        <li><code>(∀X(c = d))</code> — an existential (quantified) formula</li>
+    </ul>
+</div>
+
+<script>
+    const input = document.getElementById('input');
+    const result = document.getElementById('result');
+
+    function insertAtCursor(text) {
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        input.value = input.value.slice(0, start) + text + input.value.slice(end);
+        const caret = start + text.length;
+        input.setSelectionRange(caret, caret);
+        input.focus();
+    }
+
+    document.querySelectorAll('.palette button').forEach(btn => {
+        btn.addEventListener('click', () => insertAtCursor(btn.dataset.insert));
+    });
+
+    document.querySelectorAll('.examples code').forEach(ex => {
+        ex.addEventListener('click', () => { input.value = ex.textContent; input.focus(); });
+    });
+
+    document.getElementById('form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = input.value;
+        try {
+            const res = await fetch('/api/parse', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ input: text })
+            });
+            const data = await res.json();
+            if (data.valid) {
+                result.className = 'ok';
+                result.innerHTML =
+                    '<span class="type">✓ Valid ' + data.kind + '</span> — ' + data.type +
+                    '\nParsed as: <code>' + escapeHtml(data.symbol) + '</code>';
+            } else {
+                result.className = 'err';
+                result.innerHTML = '<span class="type">✗ Not a valid term or formula</span>\n' +
+                    escapeHtml(data.error);
+            }
+        } catch (err) {
+            result.className = 'err';
+            result.textContent = 'Request failed: ' + err;
+        }
+    });
+
+    function escapeHtml(s) {
+        return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    }
+</script>
+</body>
+</html>

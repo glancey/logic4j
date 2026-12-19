@@ -15,8 +15,30 @@ class Individual_ConstantTest {
     }
 
     @Test
+    void wrapsNullaryOperationSymbol() {
+        Operation_Symbol operation = new Operation_Symbol("c", 0);
+        Individual_Constant c = new Individual_Constant(operation);
+        assertEquals(operation, c.operation());
+        assertEquals("c", c.symbol());
+        assertEquals(new Individual_Constant("c"), c);
+    }
+
+    @Test
+    void rejectsNullOperation() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new Individual_Constant((Operation_Symbol) null));
+    }
+
+    @Test
+    void rejectsNonNullaryOperation() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new Individual_Constant(new Operation_Symbol("f", 1)));
+    }
+
+    @Test
     void rejectsBlankSymbol() {
-        assertThrows(IllegalArgumentException.class, () -> new Individual_Constant(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Individual_Constant((String) null));
         assertThrows(IllegalArgumentException.class, () -> new Individual_Constant("  "));
     }
 
