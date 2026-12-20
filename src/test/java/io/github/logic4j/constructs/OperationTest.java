@@ -16,46 +16,46 @@ class OperationTest {
     @Test
     void symbolRendersOperatorWithArguments() {
         Operation op = new Operation(
-                new Operation_Symbol("f", 2),
-                args(new Constant("c"), new Variable("X")));
-        assertEquals("f(c, X)", op.symbol());
+                new Operation_Symbol("F", 2),
+                args(new Constant("C"), new Variable("x")));
+        assertEquals("F(C, x)", op.symbol());
     }
 
     @Test
     void symbolRendersUnaryOperation() {
-        Operation op = new Operation(new Operation_Symbol("g", 1), args(new Constant("c")));
-        assertEquals("g(c)", op.symbol());
+        Operation op = new Operation(new Operation_Symbol("G", 1), args(new Constant("C")));
+        assertEquals("G(C)", op.symbol());
     }
 
     @Test
     void rejectsNullOperator() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Operation(null, args(new Constant("c"))));
+                () -> new Operation(null, args(new Constant("C"))));
     }
 
     @Test
     void rejectsNullArguments() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Operation(new Operation_Symbol("f", 1), null));
+                () -> new Operation(new Operation_Symbol("F", 1), null));
     }
 
     @Test
     void rejectsArityMismatch() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Operation(new Operation_Symbol("f", 2), args(new Constant("c"))));
+                () -> new Operation(new Operation_Symbol("F", 2), args(new Constant("C"))));
     }
 
     @Test
     void rejectsZeroArityOperator() {
         // an arity-0 symbol is an individual constant, not an operation
         assertThrows(IllegalArgumentException.class,
-                () -> new Operation(new Operation_Symbol("f", 0), args()));
+                () -> new Operation(new Operation_Symbol("F", 0), args()));
     }
 
     @Test
     void equalsAndHashCode() {
-        Operation a = new Operation(new Operation_Symbol("f", 1), args(new Constant("c")));
-        Operation b = new Operation(new Operation_Symbol("f", 1), args(new Constant("c")));
+        Operation a = new Operation(new Operation_Symbol("F", 1), args(new Constant("C")));
+        Operation b = new Operation(new Operation_Symbol("F", 1), args(new Constant("C")));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }

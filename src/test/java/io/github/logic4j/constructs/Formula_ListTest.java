@@ -15,8 +15,8 @@ class Formula_ListTest {
 
     @Test
     void symbolIsSpaceSeparated() {
-        Formula_List list = new Formula_List(List.of(atom("a", "b"), atom("c", "d")));
-        assertEquals("(a = b) (c = d)", list.symbol());
+        Formula_List list = new Formula_List(List.of(atom("A", "B"), atom("C", "D")));
+        assertEquals("(A = B) (C = D)", list.symbol());
     }
 
     @Test
@@ -26,23 +26,23 @@ class Formula_ListTest {
 
     @Test
     void storesDefensiveCopy() {
-        List<Formula> source = new ArrayList<>(List.of(atom("a", "b")));
+        List<Formula> source = new ArrayList<>(List.of(atom("A", "B")));
         Formula_List list = new Formula_List(source);
-        source.add(atom("c", "d"));
-        assertEquals("(a = b)", list.symbol());
+        source.add(atom("C", "D"));
+        assertEquals("(A = B)", list.symbol());
     }
 
     @Test
     void storedFormulasAreUnmodifiable() {
-        Formula_List list = new Formula_List(List.of(atom("a", "b")));
+        Formula_List list = new Formula_List(List.of(atom("A", "B")));
         assertThrows(UnsupportedOperationException.class,
-                () -> list.formulas().add(atom("c", "d")));
+                () -> list.formulas().add(atom("C", "D")));
     }
 
     @Test
     void equalsAndHashCode() {
-        Formula_List a = new Formula_List(List.of(atom("a", "b")));
-        Formula_List b = new Formula_List(List.of(atom("a", "b")));
+        Formula_List a = new Formula_List(List.of(atom("A", "B")));
+        Formula_List b = new Formula_List(List.of(atom("A", "B")));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }

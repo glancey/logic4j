@@ -11,18 +11,18 @@ class ConstantTest {
 
     @Test
     void symbolFromUnderlyingConstant() {
-        Constant c = new Constant(new Individual_Constant("c"));
-        assertEquals("c", c.symbol());
+        Constant c = new Constant(new Individual_Constant("C"));
+        assertEquals("C", c.symbol());
     }
 
     @Test
     void symbolFromStringConstructor() {
-        assertEquals("c", new Constant("c").symbol());
+        assertEquals("C", new Constant("C").symbol());
     }
 
     @Test
     void stringConstructorAndComponentConstructorAreEqual() {
-        assertEquals(new Constant(new Individual_Constant("d")), new Constant("d"));
+        assertEquals(new Constant(new Individual_Constant("D")), new Constant("D"));
     }
 
     @Test
@@ -33,14 +33,14 @@ class ConstantTest {
 
     @Test
     void stringConstructorRejectsInvalidSymbol() {
-        // upper-case is an individual variable, not a valid constant symbol
-        assertThrows(IllegalArgumentException.class, () -> new Constant("C"));
+        // lower-case is an individual variable, not a valid constant symbol
+        assertThrows(IllegalArgumentException.class, () -> new Constant("c"));
     }
 
     @Test
     void equalsAndHashCode() {
-        assertEquals(new Constant("c"), new Constant("c"));
-        assertEquals(new Constant("c").hashCode(), new Constant("c").hashCode());
-        assertNotEquals(new Constant("c"), new Constant("d"));
+        assertEquals(new Constant("C"), new Constant("C"));
+        assertEquals(new Constant("C").hashCode(), new Constant("C").hashCode());
+        assertNotEquals(new Constant("C"), new Constant("D"));
     }
 }

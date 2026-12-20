@@ -9,26 +9,26 @@ class Comparative_FormulaTest {
 
     @Test
     void symbolRendersEquality() {
-        Comparative_Formula f = new Comparative_Formula(new Constant("c"), new Variable("X"));
-        assertEquals("(c = X)", f.symbol());
+        Comparative_Formula f = new Comparative_Formula(new Constant("C"), new Variable("x"));
+        assertEquals("(C = x)", f.symbol());
     }
 
     @Test
     void rejectsNullLeft() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Comparative_Formula(null, new Constant("c")));
+                () -> new Comparative_Formula(null, new Constant("C")));
     }
 
     @Test
     void rejectsNullRight() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Comparative_Formula(new Constant("c"), null));
+                () -> new Comparative_Formula(new Constant("C"), null));
     }
 
     @Test
     void equalsAndHashCode() {
-        Comparative_Formula a = new Comparative_Formula(new Constant("c"), new Constant("d"));
-        Comparative_Formula b = new Comparative_Formula(new Constant("c"), new Constant("d"));
+        Comparative_Formula a = new Comparative_Formula(new Constant("C"), new Constant("D"));
+        Comparative_Formula b = new Comparative_Formula(new Constant("C"), new Constant("D"));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }

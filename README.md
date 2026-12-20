@@ -28,18 +28,18 @@ mvn spring-boot:run
 Then open <http://localhost:8080>. Enter a term or formula — the on-screen
 buttons insert the Unicode operators (`∧ ∨ → ↔ ~ ∀ ∃ =`) — and submit:
 
-- `X` → term (Variable)
-- `f(c, X)` → term (Operation)
-- `(c = d)` → formula (Comparative_Formula)
-- `r_p(X)` → formula (Relation)
-- `(∀X(c = d))` → formula (Existential_Formula)
+- `x` → term (Variable)
+- `F(C, x)` → term (Operation)
+- `(C = D)` → formula (Comparative_Formula)
+- `p(x)` → formula (Relation)
+- `(∀x(C = D))` → formula (Existential_Formula)
 
 The same check is available as a JSON endpoint:
 
 ```bash
 curl -s localhost:8080/api/parse -H 'Content-Type: application/json' \
-  -d '{"input":"(c = d)"}'
-# {"valid":true,"kind":"formula","type":"Comparative_Formula","symbol":"(c = d)","error":null}
+  -d '{"input":"(C = D)"}'
+# {"valid":true,"kind":"formula","type":"Comparative_Formula","symbol":"(C = D)","error":null}
 ```
 
 Parsing is handled by `io.github.logic4j.parse.ConstructParser`, which reads the

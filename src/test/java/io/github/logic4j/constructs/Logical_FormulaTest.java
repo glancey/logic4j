@@ -15,63 +15,63 @@ class Logical_FormulaTest {
     @Test
     void symbolRendersBinaryConnective() {
         Logical_Formula f = new Logical_Formula(
-                atom("a", "b"), Logical_Symbol.and(), atom("c", "d"));
-        assertEquals("((a = b) ∧ (c = d))", f.symbol());
+                atom("A", "B"), Logical_Symbol.and(), atom("C", "D"));
+        assertEquals("((A = B) ∧ (C = D))", f.symbol());
     }
 
     @Test
     void symbolRendersUnaryNegationViaConvenienceConstructor() {
-        Logical_Formula f = new Logical_Formula(Logical_Symbol.not(), atom("a", "b"));
-        assertEquals("~(a = b)", f.symbol());
+        Logical_Formula f = new Logical_Formula(Logical_Symbol.not(), atom("A", "B"));
+        assertEquals("~(A = B)", f.symbol());
     }
 
     @Test
     void negationConvenienceConstructorLeavesRightNull() {
-        Logical_Formula f = new Logical_Formula(Logical_Symbol.not(), atom("a", "b"));
+        Logical_Formula f = new Logical_Formula(Logical_Symbol.not(), atom("A", "B"));
         assertEquals(null, f.right());
     }
 
     @Test
     void rejectsNullLeft() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Logical_Formula(null, Logical_Symbol.and(), atom("c", "d")));
+                () -> new Logical_Formula(null, Logical_Symbol.and(), atom("C", "D")));
     }
 
     @Test
     void rejectsNullConnective() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Logical_Formula(atom("a", "b"), null, atom("c", "d")));
+                () -> new Logical_Formula(atom("A", "B"), null, atom("C", "D")));
     }
 
     @Test
     void rejectsNonConnectiveLogicalSymbol() {
         // EQUALS is a valid Logical_Symbol but not a connective
         assertThrows(IllegalArgumentException.class,
-                () -> new Logical_Formula(atom("a", "b"), Logical_Symbol.eq(), atom("c", "d")));
+                () -> new Logical_Formula(atom("A", "B"), Logical_Symbol.eq(), atom("C", "D")));
     }
 
     @Test
     void rejectsQuantifierAsConnective() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Logical_Formula(atom("a", "b"), Logical_Symbol.forEach(), atom("c", "d")));
+                () -> new Logical_Formula(atom("A", "B"), Logical_Symbol.forEach(), atom("C", "D")));
     }
 
     @Test
     void rejectsBinaryConnectiveWithNullRight() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Logical_Formula(atom("a", "b"), Logical_Symbol.and(), null));
+                () -> new Logical_Formula(atom("A", "B"), Logical_Symbol.and(), null));
     }
 
     @Test
     void rejectsNotWithNonNullRight() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Logical_Formula(atom("a", "b"), Logical_Symbol.not(), atom("c", "d")));
+                () -> new Logical_Formula(atom("A", "B"), Logical_Symbol.not(), atom("C", "D")));
     }
 
     @Test
     void equalsAndHashCode() {
-        Logical_Formula a = new Logical_Formula(atom("a", "b"), Logical_Symbol.or(), atom("c", "d"));
-        Logical_Formula b = new Logical_Formula(atom("a", "b"), Logical_Symbol.or(), atom("c", "d"));
+        Logical_Formula a = new Logical_Formula(atom("A", "B"), Logical_Symbol.or(), atom("C", "D"));
+        Logical_Formula b = new Logical_Formula(atom("A", "B"), Logical_Symbol.or(), atom("C", "D"));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }
