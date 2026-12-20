@@ -11,8 +11,8 @@ class Term_ListTest {
 
     @Test
     void symbolIsSpaceSeparated() {
-        Term_List list = new Term_List(List.of(new Constant("c"), new Variable("X")));
-        assertEquals("c X", list.symbol());
+        Term_List list = new Term_List(List.of(new Constant("C"), new Variable("x")));
+        assertEquals("C x", list.symbol());
     }
 
     @Test
@@ -22,28 +22,28 @@ class Term_ListTest {
 
     @Test
     void singleTermRendersWithoutSeparator() {
-        assertEquals("c", new Term_List(List.of(new Constant("c"))).symbol());
+        assertEquals("C", new Term_List(List.of(new Constant("C"))).symbol());
     }
 
     @Test
     void storesDefensiveCopy() {
-        List<Term> source = new ArrayList<>(List.of(new Constant("c")));
+        List<Term> source = new ArrayList<>(List.of(new Constant("C")));
         Term_List list = new Term_List(source);
-        source.add(new Constant("d"));
-        assertEquals("c", list.symbol());
+        source.add(new Constant("D"));
+        assertEquals("C", list.symbol());
     }
 
     @Test
     void storedTermsAreUnmodifiable() {
-        Term_List list = new Term_List(List.of(new Constant("c")));
+        Term_List list = new Term_List(List.of(new Constant("C")));
         assertThrows(UnsupportedOperationException.class,
-                () -> list.terms().add(new Constant("d")));
+                () -> list.terms().add(new Constant("D")));
     }
 
     @Test
     void equalsAndHashCode() {
-        Term_List a = new Term_List(List.of(new Constant("c"), new Variable("X")));
-        Term_List b = new Term_List(List.of(new Constant("c"), new Variable("X")));
+        Term_List a = new Term_List(List.of(new Constant("C"), new Variable("x")));
+        Term_List b = new Term_List(List.of(new Constant("C"), new Variable("x")));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }

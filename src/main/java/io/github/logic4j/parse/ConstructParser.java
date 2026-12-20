@@ -24,12 +24,13 @@ import java.util.regex.Pattern;
  *
  * <p>The accepted grammar mirrors the output of {@code symbol()}:</p>
  * <ul>
- *   <li>a <em>variable</em> is a single upper-case letter optionally followed
- *       by primes, e.g. {@code X}, {@code X'};</li>
- *   <li>a <em>constant</em> is any other operation/constant symbol, e.g. {@code c};</li>
+ *   <li>a <em>variable</em> is a single lower-case letter optionally followed
+ *       by primes, e.g. {@code x}, {@code x'};</li>
+ *   <li>a <em>constant</em> is any other operation/constant symbol, e.g. {@code C};</li>
  *   <li>an <em>operation</em> is {@code name(t1, t2, ...)} where {@code name}
- *       does not start with {@value Relation_Symbol#PREFIX};</li>
- *   <li>a <em>relation</em> is {@code r_name(t1, t2, ...)} (a formula);</li>
+ *       begins with an upper-case letter;</li>
+ *   <li>a <em>relation</em> is {@code name(t1, t2, ...)} where {@code name}
+ *       begins with a lower-case letter (a formula);</li>
  *   <li>a <em>comparative</em> is {@code (term = term)};</li>
  *   <li>a <em>logical</em> formula is {@code (formula ∧ formula)} (or
  *       {@code ∨ → ↔}) or the unary {@code ~formula};</li>
@@ -37,9 +38,9 @@ import java.util.regex.Pattern;
  *       {@code (∃variable formula)}.</li>
  * </ul>
  *
- * <p>Whitespace between tokens is tolerated. A symbol beginning with
- * {@value Relation_Symbol#PREFIX} is always treated as a relation (formula)
- * rather than an operation (term).</p>
+ * <p>Whitespace between tokens is tolerated. A name beginning with a lower-case
+ * letter is always treated as a relation (formula) and one beginning with an
+ * upper-case letter as an operation (term).</p>
  *
  * <p>The structural list wrappers {@link Term_List} and
  * {@link io.github.logic4j.constructs.Formula_List} are intentionally out of
@@ -52,7 +53,7 @@ public final class ConstructParser {
 
     private static final char PRIME = io.github.logic4j.primitives.Individual_Variable.PRIME;
 
-    private static final Pattern VARIABLE = Pattern.compile("[A-Z]" + PRIME + "*");
+    private static final Pattern VARIABLE = Pattern.compile("[a-z]" + PRIME + "*");
 
     private final String input;
     private int pos;
@@ -100,7 +101,8 @@ public final class ConstructParser {
         }
         String name = readName();
         if (hasNext() && peek() == Logical_Symbol.LEFT) {
-            return name.startsWith(Relation_Symbol.PREFIX)
+            char first = name.charAt(0);
+            return first >= 'a' && first <= 'z'
                     ? parseRelation(name)
                     : parseOperation(name);
         }
@@ -253,15 +255,15 @@ public final class ConstructParser {
     }
 
     /**
-     * Reads the variable bound by a quantifier: a single upper-case letter
+     * Reads the variable bound by a quantifier: a single lower-case letter
      * followed by zero or more primes. Unlike {@link #readName()} this stops as
      * soon as the variable ends, so the variable may be followed immediately by
-     * its body (e.g. {@code ∀Xr_p(X)}) without a separator.
+     * its body (e.g. {@code ∀xp(x)}) without a separator.
      */
     private Variable parseBoundVariable() {
         skipWhitespace();
         int start = pos;
-        if (hasNext() && peek() >= 'A' && peek() <= 'Z') {
+        if (hasNext() && peek() >= 'a' && peek() <= 'z') {
             pos++;
             while (hasNext() && peek() == PRIME) {
                 pos++;

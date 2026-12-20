@@ -9,18 +9,18 @@ class Individual_ConstantTest {
 
     @Test
     void acceptsValidSymbolWithZeroArity() {
-        Individual_Constant c = new Individual_Constant("c");
-        assertEquals("c", c.symbol());
+        Individual_Constant c = new Individual_Constant("C");
+        assertEquals("C", c.symbol());
         assertEquals(0, c.arity());
     }
 
     @Test
     void wrapsNullaryOperationSymbol() {
-        Operation_Symbol operation = new Operation_Symbol("c", 0);
+        Operation_Symbol operation = new Operation_Symbol("C", 0);
         Individual_Constant c = new Individual_Constant(operation);
         assertEquals(operation, c.operation());
-        assertEquals("c", c.symbol());
-        assertEquals(new Individual_Constant("c"), c);
+        assertEquals("C", c.symbol());
+        assertEquals(new Individual_Constant("C"), c);
     }
 
     @Test
@@ -32,7 +32,7 @@ class Individual_ConstantTest {
     @Test
     void rejectsNonNullaryOperation() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Individual_Constant(new Operation_Symbol("f", 1)));
+                () -> new Individual_Constant(new Operation_Symbol("F", 1)));
     }
 
     @Test
@@ -44,7 +44,7 @@ class Individual_ConstantTest {
 
     @Test
     void rejectsIndividualVariableSymbol() {
-        assertThrows(IllegalArgumentException.class, () -> new Individual_Constant("C"));
+        assertThrows(IllegalArgumentException.class, () -> new Individual_Constant("c"));
     }
 
     @Test
@@ -56,6 +56,6 @@ class Individual_ConstantTest {
     @Test
     void rejectsSymbolContainingPrime() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Individual_Constant("c" + Individual_Variable.PRIME));
+                () -> new Individual_Constant("C" + Individual_Variable.PRIME));
     }
 }

@@ -11,18 +11,18 @@ class VariableTest {
 
     @Test
     void symbolFromUnderlyingVariable() {
-        Variable v = new Variable(new Individual_Variable("X"));
-        assertEquals("X", v.symbol());
+        Variable v = new Variable(new Individual_Variable("x"));
+        assertEquals("x", v.symbol());
     }
 
     @Test
     void symbolFromStringConstructor() {
-        assertEquals("X", new Variable("X").symbol());
+        assertEquals("x", new Variable("x").symbol());
     }
 
     @Test
     void stringConstructorAndComponentConstructorAreEqual() {
-        assertEquals(new Variable(new Individual_Variable("Y")), new Variable("Y"));
+        assertEquals(new Variable(new Individual_Variable("y")), new Variable("y"));
     }
 
     @Test
@@ -33,14 +33,14 @@ class VariableTest {
 
     @Test
     void stringConstructorRejectsInvalidSymbol() {
-        // lower-case is not a valid individual variable symbol
-        assertThrows(IllegalArgumentException.class, () -> new Variable("x"));
+        // upper-case is not a valid individual variable symbol
+        assertThrows(IllegalArgumentException.class, () -> new Variable("X"));
     }
 
     @Test
     void equalsAndHashCode() {
-        assertEquals(new Variable("X"), new Variable("X"));
-        assertEquals(new Variable("X").hashCode(), new Variable("X").hashCode());
-        assertNotEquals(new Variable("X"), new Variable("Y"));
+        assertEquals(new Variable("x"), new Variable("x"));
+        assertEquals(new Variable("x").hashCode(), new Variable("x").hashCode());
+        assertNotEquals(new Variable("x"), new Variable("y"));
     }
 }

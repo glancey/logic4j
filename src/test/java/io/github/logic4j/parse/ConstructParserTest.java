@@ -19,82 +19,82 @@ class ConstructParserTest {
 
     @Test
     void parsesVariable() {
-        Object node = ConstructParser.parse("X");
+        Object node = ConstructParser.parse("x");
         assertInstanceOf(Variable.class, node);
-        assertEquals("X", ((Term) node).symbol());
+        assertEquals("x", ((Term) node).symbol());
     }
 
     @Test
     void parsesConstant() {
-        Object node = ConstructParser.parse("c");
+        Object node = ConstructParser.parse("C");
         assertInstanceOf(Constant.class, node);
     }
 
     @Test
     void parsesOperation() {
-        Object node = ConstructParser.parse("f(c, X)");
+        Object node = ConstructParser.parse("F(C, x)");
         assertInstanceOf(Operation.class, node);
-        assertEquals("f(c, X)", ((Term) node).symbol());
+        assertEquals("F(C, x)", ((Term) node).symbol());
     }
 
     @Test
     void parsesComparativeFormula() {
-        Object node = ConstructParser.parse("(c = d)");
+        Object node = ConstructParser.parse("(C = D)");
         assertInstanceOf(Comparative_Formula.class, node);
-        assertEquals("(c = d)", ((Formula) node).symbol());
+        assertEquals("(C = D)", ((Formula) node).symbol());
     }
 
     @Test
     void parsesRelationFormula() {
-        Object node = ConstructParser.parse("r_p(X)");
+        Object node = ConstructParser.parse("p(x)");
         assertInstanceOf(Relation.class, node);
-        assertEquals("r_p(X)", ((Formula) node).symbol());
+        assertEquals("p(x)", ((Formula) node).symbol());
     }
 
     @Test
     void parsesNegation() {
-        Object node = ConstructParser.parse("~(c = d)");
+        Object node = ConstructParser.parse("~(C = D)");
         assertInstanceOf(Logical_Formula.class, node);
-        assertEquals("~(c = d)", ((Formula) node).symbol());
+        assertEquals("~(C = D)", ((Formula) node).symbol());
     }
 
     @Test
     void parsesBinaryLogicalFormula() {
-        Object node = ConstructParser.parse("(r_p(c) ∧ r_q(d))");
+        Object node = ConstructParser.parse("(p(C) ∧ q(D))");
         assertInstanceOf(Logical_Formula.class, node);
-        assertEquals("(r_p(c) ∧ r_q(d))", ((Formula) node).symbol());
+        assertEquals("(p(C) ∧ q(D))", ((Formula) node).symbol());
     }
 
     @Test
     void parsesExistentialFormula() {
-        Object node = ConstructParser.parse("(∀X(c = d))");
+        Object node = ConstructParser.parse("(∀x(C = D))");
         assertInstanceOf(Existential_Formula.class, node);
-        assertEquals("(∀X(c = d))", ((Formula) node).symbol());
+        assertEquals("(∀x(C = D))", ((Formula) node).symbol());
     }
 
     @Test
     void parsesQuantifiedVariableAdjacentToRelationBody() {
         // the bound variable is immediately followed by its body, no separator
-        Object node = ConstructParser.parse("(∃Xr_p(X))");
+        Object node = ConstructParser.parse("(∃xp(x))");
         assertInstanceOf(Existential_Formula.class, node);
-        assertEquals("(∃Xr_p(X))", ((Formula) node).symbol());
+        assertEquals("(∃xp(x))", ((Formula) node).symbol());
     }
 
     @Test
     void roundTripsRenderedSymbol() {
         // whatever symbol() produces must parse back to an equal construct
         Formula original = new Logical_Formula(
-                new Comparative_Formula(new Constant("c"), new Variable("X")),
+                new Comparative_Formula(new Constant("C"), new Variable("x")),
                 io.github.logic4j.primitives.Logical_Symbol.iff(),
-                new Relation(new io.github.logic4j.primitives.Relation_Symbol("r_p", 1),
+                new Relation(new io.github.logic4j.primitives.Relation_Symbol("p", 1),
                         new io.github.logic4j.constructs.Term_List(
-                                java.util.List.of(new Constant("d")))));
+                                java.util.List.of(new Constant("D")))));
         assertEquals(original, ConstructParser.parse(original.symbol()));
     }
 
     @Test
     void toleratesSurroundingWhitespace() {
-        assertEquals("(c = d)", ((Formula) ConstructParser.parse("   (c = d)   ")).symbol());
+        assertEquals("(C = D)", ((Formula) ConstructParser.parse("   (C = D)   ")).symbol());
     }
 
     @Test
@@ -109,29 +109,29 @@ class ConstructParserTest {
 
     @Test
     void rejectsTrailingInput() {
-        assertThrows(ParseException.class, () -> ConstructParser.parse("c d"));
+        assertThrows(ParseException.class, () -> ConstructParser.parse("C D"));
     }
 
     @Test
     void rejectsUnbalancedParenthesis() {
-        assertThrows(ParseException.class, () -> ConstructParser.parse("(c = d"));
+        assertThrows(ParseException.class, () -> ConstructParser.parse("(C = D"));
     }
 
     @Test
     void rejectsFormulaWhereTermExpected() {
         // the left side of '=' must be a term, not a formula
-        assertThrows(ParseException.class, () -> ConstructParser.parse("(r_p(c) = d)"));
+        assertThrows(ParseException.class, () -> ConstructParser.parse("(p(C) = D)"));
     }
 
     @Test
     void rejectsTermWhereFormulaExpected() {
         // the operands of a connective must be formulas, not bare terms
-        assertThrows(ParseException.class, () -> ConstructParser.parse("(c ∧ d)"));
+        assertThrows(ParseException.class, () -> ConstructParser.parse("(C ∧ D)"));
     }
 
     @Test
     void rejectsArityDrivenOperationError() {
         // trailing junk after a complete constant
-        assertThrows(ParseException.class, () -> ConstructParser.parse("f()"));
+        assertThrows(ParseException.class, () -> ConstructParser.parse("F()"));
     }
 }

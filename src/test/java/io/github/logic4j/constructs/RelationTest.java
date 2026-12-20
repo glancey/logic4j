@@ -16,33 +16,33 @@ class RelationTest {
     @Test
     void symbolRendersRelationWithArguments() {
         Relation r = new Relation(
-                new Relation_Symbol("r_p", 2),
-                args(new Constant("c"), new Variable("X")));
-        assertEquals("r_p(c, X)", r.symbol());
+                new Relation_Symbol("p", 2),
+                args(new Constant("C"), new Variable("x")));
+        assertEquals("p(C, x)", r.symbol());
     }
 
     @Test
     void rejectsNullRelation() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Relation(null, args(new Constant("c"))));
+                () -> new Relation(null, args(new Constant("C"))));
     }
 
     @Test
     void rejectsNullArguments() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Relation(new Relation_Symbol("r_p", 1), null));
+                () -> new Relation(new Relation_Symbol("p", 1), null));
     }
 
     @Test
     void rejectsArityMismatch() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Relation(new Relation_Symbol("r_p", 2), args(new Constant("c"))));
+                () -> new Relation(new Relation_Symbol("p", 2), args(new Constant("C"))));
     }
 
     @Test
     void equalsAndHashCode() {
-        Relation a = new Relation(new Relation_Symbol("r_p", 1), args(new Constant("c")));
-        Relation b = new Relation(new Relation_Symbol("r_p", 1), args(new Constant("c")));
+        Relation a = new Relation(new Relation_Symbol("p", 1), args(new Constant("C")));
+        Relation b = new Relation(new Relation_Symbol("p", 1), args(new Constant("C")));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }
