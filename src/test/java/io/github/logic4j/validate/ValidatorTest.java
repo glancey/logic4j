@@ -9,7 +9,11 @@ import io.github.logic4j.constructs.Comparative_Formula;
 import io.github.logic4j.constructs.Constant;
 import io.github.logic4j.constructs.Formula;
 import io.github.logic4j.constructs.Logical_Formula;
+import io.github.logic4j.constructs.Relation;
+import io.github.logic4j.constructs.Term_List;
+import io.github.logic4j.constructs.Variable;
 import io.github.logic4j.primitives.Logical_Symbol;
+import io.github.logic4j.primitives.Relation_Symbol;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -119,6 +123,29 @@ class ValidatorTest {
     void singleFalsifiableFormulaIsNotATautology() {
         Validator.Sentence sentence = new Validator.Sentence(List.of(R), List.of());
         assertFalse(Validator.isTautology(sentence));
+    }
+
+    @Test
+    void formulaImplyingItselfIsATautology() {
+        // (R -> R) over its nested formula tree
+        Formula selfImplies = new Logical_Formula(R, Logical_Symbol.implies(), R);
+        assertTrue(Validator.isTautology(selfImplies));
+    }
+
+    @Test
+    void disjunctionOfDistinctFormulasIsNotATautology() {
+        Formula rOrS = new Logical_Formula(R, Logical_Symbol.or(), S);
+        assertFalse(Validator.isTautology(rOrS));
+    }
+
+    @Test
+    void relationOrItsNegationIsATautology() {
+        // R(x) ∨ ~R(x)
+        Relation rx = new Relation(new Relation_Symbol("R", 1),
+                new Term_List(List.of(new Variable("x"))));
+        Formula excludedMiddle = new Logical_Formula(
+                rx, Logical_Symbol.or(), new Logical_Formula(Logical_Symbol.not(), rx));
+        assertTrue(Validator.isTautology(excludedMiddle));
     }
 
     private static Logical_Formula binary(Logical_Symbol connective) {

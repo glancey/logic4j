@@ -41,6 +41,22 @@ public final class Parse {
     private Parse() {
     }
 
+    /**
+     * Parses and signature-validates {@code input} into a {@link Formula}.
+     *
+     * @throws ParseException           if the input is not well-formed
+     * @throws IllegalArgumentException if it uses an undefined symbol or is a term
+     */
+    public static Formula parseFormula(String input) {
+        Object node = ConstructParser.parse(input, Signature::isRelationName);
+        Signature.validate(node);
+        if (node instanceof Formula formula) {
+            return formula;
+        }
+        throw new IllegalArgumentException(
+                "input is a term, not a formula: " + ((Term) node).symbol());
+    }
+
     /** Parses the given text into a signature-valid term or formula. */
     public static Result parse(String input) {
         try {
