@@ -14,6 +14,7 @@
             line-height: 1.5;
         }
         h1 { margin-bottom: 0.25rem; }
+        h2 { margin-top: 2.5rem; margin-bottom: 0.25rem; }
         p.sub { margin-top: 0; color: #666; }
         .palette { margin: 0.75rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
         .palette button {
@@ -33,7 +34,7 @@
             border: 1px solid #bbb;
             border-radius: 6px;
         }
-        #submit {
+        button.primary {
             font-size: 1.05rem;
             padding: 0.6rem 1.1rem;
             cursor: pointer;
@@ -42,25 +43,43 @@
             background: #2d6cdf;
             color: #fff;
         }
-        #submit:hover { background: #265fc4; }
-        #result {
+        button.primary:hover { background: #265fc4; }
+        .result-box {
             margin-top: 1.25rem;
             padding: 1rem;
             border-radius: 8px;
             display: none;
             white-space: pre-wrap;
         }
-        #result.ok { display: block; background: #e7f6ea; border: 1px solid #58b368; }
-        #result.err { display: block; background: #fdecea; border: 1px solid #e0695f; }
-        #result .type { font-weight: 600; }
-        #result code { font-size: 1.05rem; }
-        .examples { margin-top: 2rem; font-size: 0.95rem; color: #555; }
+        .result-box.ok { display: block; background: #e7f6ea; border: 1px solid #58b368; }
+        .result-box.err { display: block; background: #fdecea; border: 1px solid #e0695f; }
+        .result-box .type { font-weight: 600; }
+        .result-box code { font-size: 1.05rem; }
+        .sig { margin-top: 1rem; font-size: 0.9rem; color: #555; }
+        .sig code { background: rgba(127,127,127,0.12); padding: 0 0.25rem; border-radius: 4px; }
+        .builder { margin-top: 0.75rem; }
+        .node { border-left: 2px solid #cbd5e1; padding-left: 0.7rem; margin: 0.35rem 0; }
+        .node-body { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.3rem; }
+        .node .inline { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .node select, .node input {
+            font-size: 1rem;
+            padding: 0.35rem 0.5rem;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+        }
+        .node input { width: 5rem; }
+        .slot-label { font-size: 0.78rem; color: #777; text-transform: uppercase; letter-spacing: 0.03em; }
+        .live { margin-top: 0.9rem; font-size: 1rem; }
+        .live code { background: rgba(127,127,127,0.12); padding: 0.1rem 0.35rem; border-radius: 4px; }
+        #build { margin-top: 0.9rem; }
+        .examples { margin-top: 2.5rem; font-size: 0.95rem; color: #555; }
         .examples code { cursor: pointer; text-decoration: underline dotted; }
     </style>
 </head>
 <body>
 <h1>logic4j</h1>
-<p class="sub">Enter a first-order-logic <strong>term</strong> or <strong>formula</strong>, then submit to check its type.</p>
+<p class="sub">Enter a first-order-logic <strong>term</strong> or <strong>formula</strong> over the fixed
+    signature below, then submit to check it.</p>
 
 <div class="palette" aria-label="Insert a symbol">
     <button type="button" data-insert="∧" title="and">∧</button>
@@ -77,29 +96,44 @@
 
 <form id="form">
     <input id="input" type="text" autocomplete="off" autofocus
-           placeholder="e.g. (C = D)  or  p(x)  or  (∀xp(x))">
-    <button id="submit" type="submit">Submit</button>
+           placeholder="e.g. (P = Q)  or  R(P, Q)  or  +(P, Q)">
+    <button id="submit" class="primary" type="submit">Submit</button>
 </form>
 
-<div id="result" role="status" aria-live="polite"></div>
+<div id="result" class="result-box" role="status" aria-live="polite"></div>
+
+<p class="sig" id="sig"></p>
+
+<h2>Build a construct</h2>
+<p class="sub">Compose a term or formula. Each slot is itself a construct you build from the
+    signature, so operations, relations and formulas can be nested to any depth.</p>
+
+<div class="builder">
+    <div id="tree"></div>
+    <div class="live">Preview: <code id="preview">—</code></div>
+    <button id="build" class="primary" type="button">Build &amp; check</button>
+</div>
+
+<div id="buildResult" class="result-box" role="status" aria-live="polite"></div>
 
 <div class="examples">
-    <p>Examples (click to try):</p>
+    <p>Examples (click to try in the checker):</p>
     <ul>
         <li><code>x</code> — a variable term</li>
-        <li><code>C</code> — a constant term</li>
-        <li><code>F(C, x)</code> — an operation term</li>
-        <li><code>(C = D)</code> — a comparative formula</li>
-        <li><code>p(x)</code> — a relation formula</li>
-        <li><code>~(C = D)</code> — a negated formula</li>
-        <li><code>(p(C) ∧ q(D))</code> — a logical formula</li>
-        <li><code>(∀x(C = D))</code> — an existential (quantified) formula</li>
+        <li><code>P</code> — a constant term</li>
+        <li><code>+(P, Q)</code> — an operation term</li>
+        <li><code>(P = Q)</code> — a comparative formula</li>
+        <li><code>R(P, Q)</code> — a relation formula</li>
+        <li><code>~(P = Q)</code> — a negated formula</li>
+        <li><code>(R(P, Q) ∧ S(X, Z))</code> — a logical formula</li>
+        <li><code>(∀xR(x, P))</code> — an existential (quantified) formula</li>
     </ul>
 </div>
 
 <script>
     const input = document.getElementById('input');
     const result = document.getElementById('result');
+    let signature = { operations: [], constants: [], relations: [] };
 
     function insertAtCursor(text) {
         const start = input.selectionStart ?? input.value.length;
@@ -118,31 +152,251 @@
         ex.addEventListener('click', () => { input.value = ex.textContent; input.focus(); });
     });
 
-    document.getElementById('form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const text = input.value;
+    function showResult(box, data) {
+        if (data.valid) {
+            box.className = 'result-box ok';
+            box.innerHTML =
+                '<span class="type">✓ Valid ' + data.kind + '</span> — ' + data.type +
+                '\nRendered as: <code>' + escapeHtml(data.symbol) + '</code>';
+        } else {
+            box.className = 'result-box err';
+            box.innerHTML = '<span class="type">✗ Invalid</span>\n' + escapeHtml(data.error);
+        }
+    }
+
+    async function check(box, text) {
         try {
             const res = await fetch('/api/parse', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ input: text })
             });
-            const data = await res.json();
-            if (data.valid) {
-                result.className = 'ok';
-                result.innerHTML =
-                    '<span class="type">✓ Valid ' + data.kind + '</span> — ' + data.type +
-                    '\nParsed as: <code>' + escapeHtml(data.symbol) + '</code>';
-            } else {
-                result.className = 'err';
-                result.innerHTML = '<span class="type">✗ Not a valid term or formula</span>\n' +
-                    escapeHtml(data.error);
-            }
+            showResult(box, await res.json());
         } catch (err) {
-            result.className = 'err';
-            result.textContent = 'Request failed: ' + err;
+            box.className = 'result-box err';
+            box.textContent = 'Request failed: ' + err;
         }
+    }
+
+    document.getElementById('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        check(result, input.value);
     });
+
+    // --- recursive construct tree ---------------------------------------
+    const TERM_KINDS = [
+        ['variable', 'Variable'], ['constant', 'Constant'], ['operation', 'Operation']];
+    const FORMULA_KINDS = [
+        ['relation', 'Relation'], ['equality', 'Equality (=)'],
+        ['logical', 'Logical (∧ ∨ → ↔ ~)'], ['quantified', 'Quantified (∀ ∃)']];
+    const CONNECTIVES = [
+        ['∧', '∧ (and)'], ['∨', '∨ (or)'], ['→', '→ (if)'], ['↔', '↔ (iff)'], ['~', '~ (not)']];
+    const QUANTIFIERS = [['∀', '∀ (for each)'], ['∃', '∃ (exists)']];
+
+    function kindsFor(expected) {
+        if (expected === 'term') return TERM_KINDS;
+        if (expected === 'formula') return FORMULA_KINDS;
+        return TERM_KINDS.concat(FORMULA_KINDS);
+    }
+
+    function selectFrom(pairs) {
+        const s = document.createElement('select');
+        for (const [v, l] of pairs) {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = l || v;
+            s.appendChild(o);
+        }
+        return s;
+    }
+
+    function textInput(placeholder) {
+        const i = document.createElement('input');
+        i.type = 'text';
+        i.autocomplete = 'off';
+        i.placeholder = placeholder;
+        return i;
+    }
+
+    function inline(labelText, node) {
+        const d = document.createElement('div');
+        d.className = 'inline';
+        const l = document.createElement('span');
+        l.className = 'slot-label';
+        l.textContent = labelText;
+        d.append(l, node);
+        return d;
+    }
+
+    function arityFor(list, sym) {
+        const def = list.find(d => d.symbol === sym);
+        return def ? def.arity : 0;
+    }
+
+    // Returns a node controller: { element, value() } where value() renders the
+    // canonical construct string, throwing if the subtree is incomplete.
+    function makeNode(expected) {
+        const wrap = document.createElement('div');
+        wrap.className = 'node';
+        const kindSel = selectFrom(kindsFor(expected));
+        const body = document.createElement('div');
+        body.className = 'node-body';
+        wrap.append(inline('Kind', kindSel), body);
+
+        let compute = () => { throw new Error('choose a kind'); };
+
+        function slot(container, childExpected, labelText) {
+            const child = makeNode(childExpected);
+            const holder = document.createElement('div');
+            const lbl = document.createElement('div');
+            lbl.className = 'slot-label';
+            lbl.textContent = labelText;
+            holder.append(lbl, child.element);
+            container.appendChild(holder);
+            return child;
+        }
+
+        function applicationNode(list, pickLabel) {
+            const sel = selectFrom(list.map(d => [d.symbol, d.symbol + '  (arity ' + d.arity + ')']));
+            body.appendChild(inline(pickLabel, sel));
+            const argsDiv = document.createElement('div');
+            argsDiv.className = 'node-body';
+            body.appendChild(argsDiv);
+            let kids = [];
+            function buildArgs() {
+                argsDiv.innerHTML = '';
+                kids = [];
+                const n = arityFor(list, sel.value);
+                for (let i = 1; i <= n; i++) {
+                    kids.push(slot(argsDiv, 'term', 'Arg ' + i));
+                }
+            }
+            sel.addEventListener('change', buildArgs);
+            buildArgs();
+            return () => sel.value + '(' + kids.map(k => k.value()).join(', ') + ')';
+        }
+
+        function rebuild() {
+            body.innerHTML = '';
+            switch (kindSel.value) {
+                case 'variable': {
+                    const inp = textInput('x');
+                    body.appendChild(inline('Variable', inp));
+                    compute = () => {
+                        const v = inp.value.trim();
+                        if (!v) throw new Error('enter a variable');
+                        return v;
+                    };
+                    break;
+                }
+                case 'constant': {
+                    const sel = selectFrom(signature.constants.map(s => [s, s]));
+                    body.appendChild(inline('Symbol', sel));
+                    compute = () => sel.value;
+                    break;
+                }
+                case 'operation':
+                    compute = applicationNode(signature.operations, 'Operation');
+                    break;
+                case 'relation':
+                    compute = applicationNode(signature.relations, 'Relation');
+                    break;
+                case 'equality': {
+                    const left = slot(body, 'term', 'Left term');
+                    const right = slot(body, 'term', 'Right term');
+                    compute = () => '(' + left.value() + ' = ' + right.value() + ')';
+                    break;
+                }
+                case 'logical': {
+                    const sel = selectFrom(CONNECTIVES);
+                    body.appendChild(inline('Connective', sel));
+                    const slotsDiv = document.createElement('div');
+                    slotsDiv.className = 'node-body';
+                    body.appendChild(slotsDiv);
+                    let kids = [];
+                    function buildSlots() {
+                        slotsDiv.innerHTML = '';
+                        kids = sel.value === '~'
+                            ? [slot(slotsDiv, 'formula', 'Formula')]
+                            : [slot(slotsDiv, 'formula', 'Left formula'),
+                               slot(slotsDiv, 'formula', 'Right formula')];
+                    }
+                    sel.addEventListener('change', buildSlots);
+                    buildSlots();
+                    compute = () => sel.value === '~'
+                        ? '~' + kids[0].value()
+                        : '(' + kids[0].value() + ' ' + sel.value + ' ' + kids[1].value() + ')';
+                    break;
+                }
+                case 'quantified': {
+                    const sel = selectFrom(QUANTIFIERS);
+                    const varInp = textInput('x');
+                    body.appendChild(inline('Quantifier', sel));
+                    body.appendChild(inline('Variable', varInp));
+                    const bodyChild = slot(body, 'formula', 'Body');
+                    compute = () => {
+                        const v = varInp.value.trim();
+                        if (!v) throw new Error('enter a bound variable');
+                        return '(' + sel.value + v + bodyChild.value() + ')';
+                    };
+                    break;
+                }
+            }
+        }
+
+        kindSel.addEventListener('change', rebuild);
+        rebuild();
+        return { element: wrap, value: () => compute() };
+    }
+
+    const tree = document.getElementById('tree');
+    const preview = document.getElementById('preview');
+    const buildResult = document.getElementById('buildResult');
+    let root = null;
+
+    function updatePreview() {
+        if (!root) return;
+        try {
+            preview.textContent = root.value();
+        } catch (e) {
+            preview.textContent = '(' + e.message + ')';
+        }
+    }
+
+    tree.addEventListener('input', updatePreview);
+    tree.addEventListener('change', updatePreview);
+
+    document.getElementById('build').addEventListener('click', () => {
+        let text;
+        try {
+            text = root.value();
+        } catch (e) {
+            buildResult.className = 'result-box err';
+            buildResult.innerHTML = '<span class="type">✗ Incomplete</span>\n' + escapeHtml(e.message);
+            return;
+        }
+        check(buildResult, text);
+    });
+
+    function describe() {
+        const ops = signature.operations.map(d => d.symbol + '/' + d.arity).join(', ');
+        const rels = signature.relations.map(d => d.symbol + '/' + d.arity).join(', ');
+        document.getElementById('sig').innerHTML =
+            'Signature — operations: <code>' + escapeHtml(ops) + '</code> · ' +
+            'constants: <code>' + escapeHtml(signature.constants.join(', ')) + '</code> · ' +
+            'relations: <code>' + escapeHtml(rels) + '</code>. ' +
+            'Variables are any lower-case letter.';
+    }
+
+    (async () => {
+        try {
+            signature = await (await fetch('/api/signature')).json();
+        } catch (err) { /* leave defaults */ }
+        describe();
+        root = makeNode('either');
+        tree.appendChild(root.element);
+        updatePreview();
+    })();
 
     function escapeHtml(s) {
         return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

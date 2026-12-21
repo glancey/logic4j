@@ -15,6 +15,7 @@ import io.github.logic4j.primitives.Operation_Symbol;
 import io.github.logic4j.primitives.Relation_Symbol;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -55,25 +56,50 @@ public final class ConstructParser {
 
     private static final Pattern VARIABLE = Pattern.compile("[a-z]" + PRIME + "*");
 
+    /**
+     * The default rule for telling a relation from an operation: a name that
+     * begins with a lower-case letter is a relation.
+     */
+    private static final Predicate<String> LOWER_CASE_IS_RELATION =
+            name -> !name.isEmpty() && name.charAt(0) >= 'a' && name.charAt(0) <= 'z';
+
     private final String input;
+    private final Predicate<String> isRelation;
     private int pos;
 
-    private ConstructParser(String input) {
+    private ConstructParser(String input, Predicate<String> isRelation) {
         this.input = input;
+        this.isRelation = isRelation;
     }
 
     /**
-     * Parses a single term or formula from the given text.
+     * Parses a single term or formula from the given text, telling relations
+     * from operations by their first letter (lower-case names are relations).
      *
      * @param text the text to parse
      * @return the parsed construct, which is either a {@link Term} or a {@link Formula}
      * @throws ParseException if the text is not a well-formed term or formula
      */
     public static Object parse(String text) {
+        return parse(text, LOWER_CASE_IS_RELATION);
+    }
+
+    /**
+     * Parses a single term or formula, using the given predicate to decide
+     * whether a {@code name(...)} application is a relation (formula) rather than
+     * an operation (term). This lets a caller with a known signature classify
+     * symbols that the default first-letter rule would misread.
+     *
+     * @param text       the text to parse
+     * @param isRelation returns {@code true} if the given name denotes a relation
+     * @return the parsed construct, which is either a {@link Term} or a {@link Formula}
+     * @throws ParseException if the text is not a well-formed term or formula
+     */
+    public static Object parse(String text, Predicate<String> isRelation) {
         if (text == null) {
             throw new ParseException("input must not be null", 0);
         }
-        ConstructParser parser = new ConstructParser(text);
+        ConstructParser parser = new ConstructParser(text, isRelation);
         parser.skipWhitespace();
         if (!parser.hasNext()) {
             throw new ParseException("input is empty", 0);
@@ -101,8 +127,7 @@ public final class ConstructParser {
         }
         String name = readName();
         if (hasNext() && peek() == Logical_Symbol.LEFT) {
-            char first = name.charAt(0);
-            return first >= 'a' && first <= 'z'
+            return isRelation.test(name)
                     ? parseRelation(name)
                     : parseOperation(name);
         }

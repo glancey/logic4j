@@ -15,6 +15,16 @@ class Operation_SymbolTest {
     }
 
     @Test
+    void acceptsAnySingleCharacter() {
+        // any single character is a valid operation symbol: lower-case, digits,
+        // punctuation and Unicode (including astral code points)
+        assertEquals("f", new Operation_Symbol("f", 1).symbol());
+        assertEquals("7", new Operation_Symbol("7", 1).symbol());
+        assertEquals("λ", new Operation_Symbol("λ", 2).symbol());
+        assertEquals("𝔽", new Operation_Symbol("𝔽", 1).symbol());
+    }
+
+    @Test
     void acceptsZeroArity() {
         // arity 0 denotes a nullary operation (an individual constant)
         Operation_Symbol f = new Operation_Symbol("F", 0);
@@ -33,20 +43,28 @@ class Operation_SymbolTest {
     }
 
     @Test
-    void rejectsLowerCaseInitialSymbol() {
-        // lower-case initials are reserved for relation symbols and variables
-        assertThrows(IllegalArgumentException.class, () -> new Operation_Symbol("f", 1));
+    void rejectsMultipleCharacters() {
+        assertThrows(IllegalArgumentException.class, () -> new Operation_Symbol("FG", 1));
+    }
+
+    @Test
+    void rejectsComma() {
+        assertThrows(IllegalArgumentException.class, () -> new Operation_Symbol(",", 1));
     }
 
     @Test
     void rejectsLogicalSymbol() {
         assertThrows(IllegalArgumentException.class,
                 () -> new Operation_Symbol(String.valueOf(Logical_Symbol.AND), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Operation_Symbol(String.valueOf(Logical_Symbol.LEFT), 1));
     }
 
     @Test
     void rejectsSymbolContainingPrime() {
         assertThrows(IllegalArgumentException.class,
                 () -> new Operation_Symbol("F" + Individual_Variable.PRIME, 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Operation_Symbol(String.valueOf(Individual_Variable.PRIME), 1));
     }
 }
