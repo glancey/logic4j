@@ -10,7 +10,7 @@ package io.github.logic4j.primitives;
  * @param operation the underlying nullary operation symbol
  */
 public record Individual_Constant(Operation_Symbol operation)
-        implements Primitive, io.github.logic4j.Individual_Constant {
+        implements Primitive {
 
     public Individual_Constant {
         if (operation == null) {
