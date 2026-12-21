@@ -43,8 +43,8 @@ class Individual_ConstantTest {
     }
 
     @Test
-    void rejectsIndividualVariableSymbol() {
-        assertThrows(IllegalArgumentException.class, () -> new Individual_Constant("c"));
+    void rejectsMultiCharacterSymbol() {
+        assertThrows(IllegalArgumentException.class, () -> new Individual_Constant("cd"));
     }
 
     @Test

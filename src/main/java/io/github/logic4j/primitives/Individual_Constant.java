@@ -4,13 +4,13 @@ package io.github.logic4j.primitives;
  * An individual constant naming a fixed element of the domain of discourse.
  *
  * <p>A constant is just an {@link Operation_Symbol} of arity {@code 0}: a
- * nullary operation. Its {@code symbol} is therefore subject to the constraints
- * described by {@link Symbols}.</p>
+ * nullary operation. Its {@code symbol} is therefore a single character subject
+ * to the constraints described by {@link Operation_Symbol}.</p>
  *
  * @param operation the underlying nullary operation symbol
  */
 public record Individual_Constant(Operation_Symbol operation)
-        implements Primitive, io.github.logic4j.Individual_Constant {
+        implements Primitive {
 
     public Individual_Constant {
         if (operation == null) {
@@ -26,7 +26,7 @@ public record Individual_Constant(Operation_Symbol operation)
     /**
      * Creates a constant directly from a symbol.
      *
-     * @param symbol the constant's symbol (see {@link Symbols})
+     * @param symbol the constant's symbol (see {@link Operation_Symbol})
      */
     public Individual_Constant(String symbol) {
         this(new Operation_Symbol(symbol, 0));

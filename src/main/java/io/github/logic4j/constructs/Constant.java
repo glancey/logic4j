@@ -1,14 +1,12 @@
 package io.github.logic4j.constructs;
 
-import io.github.logic4j.Individual_Constant;
-
 /**
  * A constant term, naming an {@link io.github.logic4j.primitives.Individual_Constant}.
  *
  * @param constant the underlying individual constant
  */
 public record Constant(io.github.logic4j.primitives.Individual_Constant constant)
-        implements Term, Individual_Constant {
+        implements Term {
 
     public Constant {
         if (constant == null) {

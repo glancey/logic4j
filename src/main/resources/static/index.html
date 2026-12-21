@@ -8,24 +8,47 @@
         :root { color-scheme: light dark; }
         body {
             font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-            max-width: 680px;
+            max-width: 760px;
             margin: 3rem auto;
             padding: 0 1rem;
             line-height: 1.5;
         }
+        .fieldsets { display: flex; flex-wrap: wrap; gap: 0.9rem; }
+        .fieldsets .group { flex: 1 1 320px; margin: 0.9rem 0 0; }
         h1 { margin-bottom: 0.25rem; }
         p.sub { margin-top: 0; color: #666; }
-        .palette { margin: 0.75rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-        .palette button {
+        .group {
+            border: 1px solid #d5dbe2;
+            border-radius: 8px;
+            margin: 0.9rem 0;
+            padding: 0.5rem 0.9rem 0.8rem;
+        }
+        .group legend { font-weight: 600; padding: 0 0.4rem; }
+        .group legend .hint { font-weight: 400; color: #888; font-size: 0.85rem; }
+        .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+        .row label { display: flex; flex-direction: column; font-size: 0.78rem; color: #777;
+            gap: 0.2rem; text-transform: uppercase; letter-spacing: 0.03em; }
+        .row select {
+            font-size: 1.05rem;
+            padding: 0.4rem 0.5rem;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+        }
+        .sym {
             font-size: 1.1rem;
-            padding: 0.3rem 0.6rem;
+            min-width: 2.4rem;
+            padding: 0.35rem 0.6rem;
             cursor: pointer;
             border: 1px solid #bbb;
             border-radius: 6px;
             background: #f4f4f4;
         }
-        .palette button:hover { background: #e7e7e7; }
-        form { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+        .sym:hover { background: #e7e7e7; }
+        .divider { width: 1px; align-self: stretch; background: #d5dbe2; margin: 0 0.2rem; }
+        .note { margin: 0.6rem 0 0; font-size: 0.85rem; color: #777; }
+        .typed { font-size: 0.85rem; color: #555; align-self: center; }
+        .typed code { background: rgba(127,127,127,0.12); padding: 0 0.25rem; border-radius: 4px; }
+        form { display: flex; gap: 0.5rem; margin-top: 1rem; }
         #input {
             flex: 1;
             font-size: 1.1rem;
@@ -54,30 +77,54 @@
         #result.err { display: block; background: #fdecea; border: 1px solid #e0695f; }
         #result .type { font-weight: 600; }
         #result code { font-size: 1.05rem; }
-        .examples { margin-top: 2rem; font-size: 0.95rem; color: #555; }
+        .examples { margin-top: 2.5rem; font-size: 0.95rem; color: #555; }
         .examples code { cursor: pointer; text-decoration: underline dotted; }
     </style>
 </head>
 <body>
 <h1>logic4j</h1>
-<p class="sub">Enter a first-order-logic <strong>term</strong> or <strong>formula</strong>, then submit to check its type.</p>
+<p class="sub">Build a first-order-logic <strong>term</strong> or <strong>formula</strong> using only the
+    allowed symbols below, lower-case letter for variables, parenthesis and comma for punctuation then submit to parse it.</p>
 
-<div class="palette" aria-label="Insert a symbol">
-    <button type="button" data-insert="∧" title="and">∧</button>
-    <button type="button" data-insert="∨" title="or">∨</button>
-    <button type="button" data-insert="→" title="if">→</button>
-    <button type="button" data-insert="↔" title="iff">↔</button>
-    <button type="button" data-insert="~" title="not">~</button>
-    <button type="button" data-insert="∀" title="for each">∀</button>
-    <button type="button" data-insert="∃" title="exists">∃</button>
-    <button type="button" data-insert="=" title="equals">=</button>
-    <button type="button" data-insert="(" title="left parenthesis">(</button>
-    <button type="button" data-insert=")" title="right parenthesis">)</button>
+<div class="fieldsets">
+    <fieldset class="group">
+        <legend>Terms <span class="hint">— name a value</span></legend>
+        <div class="row">
+            <label>Constant
+                <select id="pickConstant"><option value="">insert…</option></select>
+            </label>
+            <label>Operation
+                <select id="pickOperation"><option value="">insert…</option></select>
+            </label>
+        </div>
+    </fieldset>
+
+    <fieldset class="group">
+        <legend>Formulas <span class="hint">— true or false</span></legend>
+        <div class="row">
+            <label>Relation
+                <select id="pickRelation"><option value="">insert…</option></select>
+            </label>
+            <label>Logical Symbols
+                <select id="pickLogical">
+                    <option value="">insert…</option>
+                    <option value="=">= (equals)</option>
+                    <option value="∧">∧ (and)</option>
+                    <option value="∨">∨ (or)</option>
+                    <option value="→">→ (if)</option>
+                    <option value="↔">↔ (iff)</option>
+                    <option value="~">~ (not)</option>
+                    <option value="∀">∀ (for each)</option>
+                    <option value="∃">∃ (exists)</option>
+                </select>
+            </label>
+        </div>
+    </fieldset>
 </div>
 
 <form id="form">
     <input id="input" type="text" autocomplete="off" autofocus
-           placeholder="e.g. (C = D)  or  p(x)  or  (∀xp(x))">
+           placeholder="e.g. (R(P, Q) ∧ (∃x(x = P)))">
     <button id="submit" type="submit">Submit</button>
 </form>
 
@@ -86,14 +133,14 @@
 <div class="examples">
     <p>Examples (click to try):</p>
     <ul>
-        <li><code>x</code> — a variable term</li>
-        <li><code>C</code> — a constant term</li>
-        <li><code>F(C, x)</code> — an operation term</li>
-        <li><code>(C = D)</code> — a comparative formula</li>
-        <li><code>p(x)</code> — a relation formula</li>
-        <li><code>~(C = D)</code> — a negated formula</li>
-        <li><code>(p(C) ∧ q(D))</code> — a logical formula</li>
-        <li><code>(∀x(C = D))</code> — an existential (quantified) formula</li>
+        <li><code>x</code> — a variable <em>term</em></li>
+        <li><code>P</code> — a constant <em>term</em></li>
+        <li><code>+(P, Q)</code> — an operation <em>term</em></li>
+        <li><code>(P = Q)</code> — a comparative <em>formula</em></li>
+        <li><code>R(P, Q)</code> — a relation <em>formula</em></li>
+        <li><code>~(P = Q)</code> — a negated <em>formula</em></li>
+        <li><code>(R(P, Q) ∧ S(X, Z))</code> — a logical <em>formula</em></li>
+        <li><code>(∀xR(x, P))</code> — an existential (quantified) <em>formula</em></li>
     </ul>
 </div>
 
@@ -110,9 +157,21 @@
         input.focus();
     }
 
-    document.querySelectorAll('.palette button').forEach(btn => {
+    document.querySelectorAll('[data-insert]').forEach(btn => {
         btn.addEventListener('click', () => insertAtCursor(btn.dataset.insert));
     });
+
+    // insert a chosen symbol from a drop-down, then reset it to its placeholder
+    function wirePicker(select) {
+        select.addEventListener('change', () => {
+            if (select.value) insertAtCursor(select.value);
+            select.selectedIndex = 0;
+        });
+    }
+    wirePicker(document.getElementById('pickConstant'));
+    wirePicker(document.getElementById('pickOperation'));
+    wirePicker(document.getElementById('pickRelation'));
+    wirePicker(document.getElementById('pickLogical'));
 
     document.querySelectorAll('.examples code').forEach(ex => {
         ex.addEventListener('click', () => { input.value = ex.textContent; input.focus(); });
@@ -120,12 +179,11 @@
 
     document.getElementById('form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const text = input.value;
         try {
             const res = await fetch('/api/parse', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ input: text })
+                body: JSON.stringify({ input: input.value })
             });
             const data = await res.json();
             if (data.valid) {
@@ -143,6 +201,37 @@
             result.textContent = 'Request failed: ' + err;
         }
     });
+
+    // e.g. "+ (takes 2 arguments)" / "% (takes 1 argument)"
+    function withArgs(def) {
+        return def.symbol + ' (takes ' + def.arity + (def.arity === 1 ? ' argument)' : ' arguments)');
+    }
+
+    function fillPicker(id, items) {
+        const select = document.getElementById(id);
+        for (const it of items) {
+            const opt = document.createElement('option');
+            opt.value = it.symbol;
+            opt.textContent = it.arity > 0 ? withArgs(it) : it.symbol;
+            select.appendChild(opt);
+        }
+    }
+
+    (async () => {
+        let sig = { operations: [], constants: [], relations: [] };
+        try {
+            sig = await (await fetch('/api/signature')).json();
+        } catch (err) { /* leave empty */ }
+        fillPicker('pickConstant', sig.constants.map(s => ({ symbol: s, arity: 0 })));
+        fillPicker('pickOperation', sig.operations);
+        const relSelect = document.getElementById('pickRelation');
+        for (const r of sig.relations) {
+            const opt = document.createElement('option');
+            opt.value = r;
+            opt.textContent = r + '  (takes ' + sig.relationMinArity + ' or more arguments)';
+            relSelect.appendChild(opt);
+        }
+    })();
 
     function escapeHtml(s) {
         return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

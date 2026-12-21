@@ -33,8 +33,8 @@ class ConstantTest {
 
     @Test
     void stringConstructorRejectsInvalidSymbol() {
-        // lower-case is an individual variable, not a valid constant symbol
-        assertThrows(IllegalArgumentException.class, () -> new Constant("c"));
+        // a constant symbol must be a single character
+        assertThrows(IllegalArgumentException.class, () -> new Constant("CD"));
     }
 
     @Test

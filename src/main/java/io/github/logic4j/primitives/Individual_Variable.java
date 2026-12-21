@@ -9,7 +9,7 @@ package io.github.logic4j.primitives;
  * @param symbol the variable's symbol
  */
 public record Individual_Variable(String symbol)
-        implements Primitive, io.github.logic4j.Individual_Variable {
+        implements Primitive {
 
     /** The prime mark ({@code ′}, U+2032) used to derive fresh variable symbols. */
     public static final char PRIME = '′';

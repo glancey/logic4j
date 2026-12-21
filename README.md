@@ -26,7 +26,7 @@ mvn spring-boot:run
 ```
 
 Then open <http://localhost:8080>. Enter a term or formula — the on-screen
-buttons insert the Unicode operators (`∧ ∨ → ↔ ~ ∀ ∃ =`) — and submit:
+drop-downs insert the Unicode operators (`∧ ∨ → ↔ ~ ∀ ∃ =`) — and submit:
 
 - `x` → term (Variable)
 - `F(C, x)` → term (Operation)
