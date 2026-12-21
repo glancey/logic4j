@@ -1,0 +1,13 @@
+# The fixed first-order-logic signature logic4j recognises.
+# Operations and relations list their symbols; operations also give an arity.
+operations:
+  - { symbol: "+", arity: 2 }
+  - { symbol: "-", arity: 2 }
+  - { symbol: "/", arity: 2 }
+  - { symbol: "%", arity: 1 }
+  - { symbol: "<", arity: 2 }
+  - { symbol: ">", arity: 2 }
+constants: [P, Q, X, Z]
+relations: [R, S, T]
+# The fewest arguments a relation may take.
+relationMinArity: 1

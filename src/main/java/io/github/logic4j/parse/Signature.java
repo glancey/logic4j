@@ -1,4 +1,4 @@
-package io.github.logic4j.web;
+package io.github.logic4j.parse;
 
 import io.github.logic4j.constructs.Comparative_Formula;
 import io.github.logic4j.constructs.Constant;
@@ -8,40 +8,69 @@ import io.github.logic4j.constructs.Operation;
 import io.github.logic4j.constructs.Relation;
 import io.github.logic4j.constructs.Term_List;
 import io.github.logic4j.constructs.Variable;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.yaml.snakeyaml.Yaml;
 
 /**
- * The fixed first-order-logic signature the web app recognises. Only these
+ * The fixed first-order-logic signature the application recognises. Only these
  * operation, constant and relation symbols may appear in a construct; variables,
  * equality, the connectives and the quantifiers are always allowed.
+ *
+ * <p>The operation, constant and relation symbols are loaded once from the
+ * {@value #RESOURCE} classpath resource.</p>
  */
-final class Signature {
+public final class Signature {
 
     /** A symbol together with its arity. */
-    record SymbolDef(String symbol, int arity) {
+    public record SymbolDef(String symbol, int arity) {
     }
 
-    static final List<SymbolDef> OPERATIONS = List.of(
-            new SymbolDef("+", 2),
-            new SymbolDef("-", 2),
-            new SymbolDef("/", 2),
-            new SymbolDef("%", 1),
-            new SymbolDef("<", 2),
-            new SymbolDef(">", 2));
+    /** The classpath resource defining the operation, constant and relation symbols. */
+    private static final String RESOURCE = "/signature.yml";
 
-    static final List<String> CONSTANTS = List.of("P", "Q", "X", "Z");
+    private static final Config CONFIG = load();
+
+    public static final List<SymbolDef> OPERATIONS = CONFIG.operations();
+
+    public static final List<String> CONSTANTS = CONFIG.constants();
 
     /** Relation symbols are variadic: each takes {@link #RELATION_MIN_ARITY} or more arguments. */
-    static final List<String> RELATIONS = List.of("R", "S", "T");
+    public static final List<String> RELATIONS = CONFIG.relations();
 
     /** The fewest arguments a relation may take. */
-    static final int RELATION_MIN_ARITY = 1;
+    public static final int RELATION_MIN_ARITY = CONFIG.relationMinArity();
 
     private static final Map<String, Integer> OPERATION_ARITY = arityMap(OPERATIONS);
 
     private Signature() {
+    }
+
+    /** The symbols loaded from {@link #RESOURCE}. */
+    private record Config(List<SymbolDef> operations, List<String> constants,
+                          List<String> relations, int relationMinArity) {
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Config load() {
+        try (InputStream in = Signature.class.getResourceAsStream(RESOURCE)) {
+            if (in == null) {
+                throw new IllegalStateException("missing signature configuration: " + RESOURCE);
+            }
+            Map<String, Object> root = new Yaml().load(in);
+            List<SymbolDef> operations = ((List<Map<String, Object>>) root.get("operations")).stream()
+                    .map(m -> new SymbolDef((String) m.get("symbol"), (Integer) m.get("arity")))
+                    .toList();
+            List<String> constants = List.copyOf((List<String>) root.get("constants"));
+            List<String> relations = List.copyOf((List<String>) root.get("relations"));
+            int relationMinArity = (Integer) root.get("relationMinArity");
+            return new Config(operations, constants, relations, relationMinArity);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to read " + RESOURCE, e);
+        }
     }
 
     private static Map<String, Integer> arityMap(List<SymbolDef> defs) {
