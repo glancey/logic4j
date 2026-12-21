@@ -90,39 +90,40 @@ class ValidatorTest {
     }
 
     @Test
-    void sentenceJoinsFormulasWithAConnectiveBetweenEachPair() {
-        Validator.Sentence sentence = new Validator.Sentence(
+    void sententialCombinationJoinsFormulasWithAConnectiveBetweenEachPair() {
+        Sentential_Combination combination = new Sentential_Combination(
                 List.of(R, S, R), List.of(Logical_Symbol.and(), Logical_Symbol.or()));
-        assertEquals(3, sentence.formulas().size());
-        assertEquals(2, sentence.connectives().size());
+        assertEquals(3, combination.formulas().size());
+        assertEquals(2, combination.connectives().size());
     }
 
     @Test
-    void sentenceRequiresOneFewerConnectiveThanFormulas() {
-        assertThrows(IllegalArgumentException.class, () -> new Validator.Sentence(
+    void sententialCombinationRequiresOneFewerConnectiveThanFormulas() {
+        assertThrows(IllegalArgumentException.class, () -> new Sentential_Combination(
                 List.of(R, S), List.of(Logical_Symbol.and(), Logical_Symbol.or())));
     }
 
     @Test
     void impliesItselfIsATautology() {
         // R -> R is T for both R = T and R = F
-        Validator.Sentence sentence = new Validator.Sentence(
+        Sentential_Combination combination = new Sentential_Combination(
                 List.of(R, R), List.of(Logical_Symbol.implies()));
-        assertTrue(Validator.isTautology(sentence));
+        assertTrue(Validator.isTautology(combination));
     }
 
     @Test
     void orOfTwoDistinctFormulasIsNotATautology() {
         // R v S is F when both are F
-        Validator.Sentence sentence = new Validator.Sentence(
+        Sentential_Combination combination = new Sentential_Combination(
                 List.of(R, S), List.of(Logical_Symbol.or()));
-        assertFalse(Validator.isTautology(sentence));
+        assertFalse(Validator.isTautology(combination));
     }
 
     @Test
     void singleFalsifiableFormulaIsNotATautology() {
-        Validator.Sentence sentence = new Validator.Sentence(List.of(R), List.of());
-        assertFalse(Validator.isTautology(sentence));
+        Sentential_Combination combination =
+                new Sentential_Combination(List.of(R), List.of());
+        assertFalse(Validator.isTautology(combination));
     }
 
     @Test

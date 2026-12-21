@@ -36,32 +36,6 @@ public final class Validator {
     }
 
     /**
-     * A sentence: a non-empty list of formulas with a logical symbol between each
-     * adjacent pair, so {@code n} formulas are joined by {@code n - 1}
-     * connectives (e.g. {@code R ∧ S ∨ T}).
-     *
-     * @param formulas    the formulas, in order; at least one
-     * @param connectives the logical symbols between them, one fewer than the
-     *                    number of formulas
-     */
-    public record Sentence(List<Formula> formulas, List<Logical_Symbol> connectives) {
-
-        public Sentence {
-            formulas = List.copyOf(formulas);
-            connectives = List.copyOf(connectives);
-            if (formulas.isEmpty()) {
-                throw new IllegalArgumentException("a sentence needs at least one formula");
-            }
-            if (connectives.size() != formulas.size() - 1) {
-                throw new IllegalArgumentException(
-                        "a sentence of " + formulas.size() + " formula(s) needs "
-                                + (formulas.size() - 1) + " connective(s), not "
-                                + connectives.size());
-            }
-        }
-    }
-
-    /**
      * Evaluates the truth value of {@code formula}.
      *
      * @param formula    the formula to evaluate
@@ -95,17 +69,17 @@ public final class Validator {
     }
 
     /**
-     * Evaluates a {@link Sentence} by folding its formulas left-to-right with the
-     * connective between each adjacent pair. Each constituent formula takes its
-     * truth value directly from the assignment.
+     * Evaluates a {@link Sentential_Combination} by folding its formulas
+     * left-to-right with the connective between each adjacent pair. Each
+     * constituent formula takes its truth value directly from the assignment.
      *
-     * @param sentence   the sentence to evaluate
-     * @param assignment the truth value given to each constituent formula
+     * @param combination the sentential combination to evaluate
+     * @param assignment  the truth value given to each constituent formula
      * @return {@link #TRUE} or {@link #FALSE}
      */
-    public static char evaluate(Sentence sentence, Map<Formula, Character> assignment) {
-        List<Formula> formulas = sentence.formulas();
-        List<Logical_Symbol> connectives = sentence.connectives();
+    public static char evaluate(Sentential_Combination combination, Map<Formula, Character> assignment) {
+        List<Formula> formulas = combination.formulas();
+        List<Logical_Symbol> connectives = combination.connectives();
         char value = assigned(formulas.get(0), assignment);
         for (int i = 0; i < connectives.size(); i++) {
             char next = assigned(formulas.get(i + 1), assignment);
@@ -115,22 +89,22 @@ public final class Validator {
     }
 
     /**
-     * Reports whether {@code sentence} is a tautology: whether it evaluates to
+     * Reports whether {@code combination} is a tautology: whether it evaluates to
      * {@link #TRUE} under every assignment of {@link #TRUE}/{@link #FALSE} to its
      * distinct constituent formulas.
      *
-     * @param sentence the sentence to test
-     * @return {@code true} if the sentence is true under all assignments
+     * @param combination the sentential combination to test
+     * @return {@code true} if it is true under all assignments
      */
-    public static boolean isTautology(Sentence sentence) {
-        List<Formula> atoms = sentence.formulas().stream().distinct().toList();
+    public static boolean isTautology(Sentential_Combination combination) {
+        List<Formula> atoms = combination.formulas().stream().distinct().toList();
         int combinations = 1 << atoms.size();
         for (int mask = 0; mask < combinations; mask++) {
             Map<Formula, Character> assignment = new HashMap<>();
             for (int i = 0; i < atoms.size(); i++) {
                 assignment.put(atoms.get(i), (mask & (1 << i)) != 0 ? TRUE : FALSE);
             }
-            if (evaluate(sentence, assignment) != TRUE) {
+            if (evaluate(combination, assignment) != TRUE) {
                 return false;
             }
         }
