@@ -17,27 +17,38 @@
         p.sub { margin-top: 0; color: #666; }
         .sig { margin-top: 0.75rem; font-size: 0.9rem; color: #555; }
         .sig code { background: rgba(127,127,127,0.12); padding: 0 0.25rem; border-radius: 4px; }
-        .palette { margin: 1rem 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-        .palette button {
-            font-size: 1.1rem;
-            min-width: 2.4rem;
-            padding: 0.3rem 0.6rem;
-            cursor: pointer;
-            border: 1px solid #bbb;
-            border-radius: 6px;
-            background: #f4f4f4;
+        .group {
+            border: 1px solid #d5dbe2;
+            border-radius: 8px;
+            margin: 0.9rem 0;
+            padding: 0.5rem 0.9rem 0.8rem;
         }
-        .palette button:hover { background: #e7e7e7; }
-        .pickers { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.5rem; }
-        .pickers label { display: flex; flex-direction: column; font-size: 0.8rem; color: #777;
+        .group legend { font-weight: 600; padding: 0 0.4rem; }
+        .group legend .hint { font-weight: 400; color: #888; font-size: 0.85rem; }
+        .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+        .row label { display: flex; flex-direction: column; font-size: 0.78rem; color: #777;
             gap: 0.2rem; text-transform: uppercase; letter-spacing: 0.03em; }
-        .pickers select {
+        .row select {
             font-size: 1.05rem;
             padding: 0.4rem 0.5rem;
             border: 1px solid #bbb;
             border-radius: 6px;
         }
-        form { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+        .sym {
+            font-size: 1.1rem;
+            min-width: 2.4rem;
+            padding: 0.35rem 0.6rem;
+            cursor: pointer;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            background: #f4f4f4;
+        }
+        .sym:hover { background: #e7e7e7; }
+        .divider { width: 1px; align-self: stretch; background: #d5dbe2; margin: 0 0.2rem; }
+        .note { margin: 0.6rem 0 0; font-size: 0.85rem; color: #777; }
+        .typed { font-size: 0.85rem; color: #555; align-self: center; }
+        .typed code { background: rgba(127,127,127,0.12); padding: 0 0.25rem; border-radius: 4px; }
+        form { display: flex; gap: 0.5rem; margin-top: 1rem; }
         #input {
             flex: 1;
             font-size: 1.1rem;
@@ -73,36 +84,52 @@
 <body>
 <h1>logic4j</h1>
 <p class="sub">Build a first-order-logic <strong>term</strong> or <strong>formula</strong> over the fixed
-    signature below, then submit to parse it. Type variables (any lower-case letter) directly; use the
-    buttons and drop-downs to insert the other symbols.</p>
+    signature below, then submit to parse it.</p>
 
 <p class="sig" id="sig"></p>
 
-<div class="palette" aria-label="Insert a logical symbol">
-    <button type="button" data-insert="∧" title="and">∧</button>
-    <button type="button" data-insert="∨" title="or">∨</button>
-    <button type="button" data-insert="→" title="if">→</button>
-    <button type="button" data-insert="↔" title="iff">↔</button>
-    <button type="button" data-insert="~" title="not">~</button>
-    <button type="button" data-insert="∀" title="for each">∀</button>
-    <button type="button" data-insert="∃" title="exists">∃</button>
-    <button type="button" data-insert="=" title="equals">=</button>
-    <button type="button" data-insert="(" title="left parenthesis">(</button>
-    <button type="button" data-insert=")" title="right parenthesis">)</button>
-    <button type="button" data-insert=", " title="argument separator">,</button>
-</div>
+<fieldset class="group">
+    <legend>Terms <span class="hint">— name a value</span></legend>
+    <div class="row">
+        <label>Constant
+            <select id="pickConstant"><option value="">insert…</option></select>
+        </label>
+        <label>Operation
+            <select id="pickOperation"><option value="">insert…</option></select>
+        </label>
+        <span class="typed">Variable — type any lower-case letter (e.g. <code>x</code>)</span>
+    </div>
+</fieldset>
 
-<div class="pickers">
-    <label>Constant
-        <select id="pickConstant"><option value="">insert…</option></select>
-    </label>
-    <label>Operation
-        <select id="pickOperation"><option value="">insert…</option></select>
-    </label>
-    <label>Relation
-        <select id="pickRelation"><option value="">insert…</option></select>
-    </label>
-</div>
+<fieldset class="group">
+    <legend>Formulas <span class="hint">— true or false</span></legend>
+    <div class="row">
+        <label>Relation
+            <select id="pickRelation"><option value="">insert…</option></select>
+        </label>
+        <button type="button" class="sym" data-insert="=" title="equality of two terms">=</button>
+        <span class="divider"></span>
+        <button type="button" class="sym" data-insert="∧" title="and">∧</button>
+        <button type="button" class="sym" data-insert="∨" title="or">∨</button>
+        <button type="button" class="sym" data-insert="→" title="if">→</button>
+        <button type="button" class="sym" data-insert="↔" title="iff">↔</button>
+        <button type="button" class="sym" data-insert="~" title="not">~</button>
+        <span class="divider"></span>
+        <button type="button" class="sym" data-insert="∀" title="for each">∀</button>
+        <button type="button" class="sym" data-insert="∃" title="exists">∃</button>
+    </div>
+    <p class="note">The connectives <code>∧ ∨ → ↔ ~</code> and quantifiers <code>∀ ∃</code> combine
+        <strong>formulas</strong>, not terms. Use <code>=</code> or a relation to turn terms into a formula.</p>
+</fieldset>
+
+<fieldset class="group">
+    <legend>Punctuation</legend>
+    <div class="row">
+        <button type="button" class="sym" data-insert="(" title="left parenthesis">(</button>
+        <button type="button" class="sym" data-insert=")" title="right parenthesis">)</button>
+        <button type="button" class="sym" data-insert=", " title="argument separator">,</button>
+    </div>
+</fieldset>
 
 <form id="form">
     <input id="input" type="text" autocomplete="off" autofocus
@@ -115,14 +142,14 @@
 <div class="examples">
     <p>Examples (click to try):</p>
     <ul>
-        <li><code>x</code> — a variable term</li>
-        <li><code>P</code> — a constant term</li>
-        <li><code>+(P, Q)</code> — an operation term</li>
-        <li><code>(P = Q)</code> — a comparative formula</li>
-        <li><code>R(P, Q)</code> — a relation formula</li>
-        <li><code>~(P = Q)</code> — a negated formula</li>
-        <li><code>(R(P, Q) ∧ S(X, Z))</code> — a logical formula</li>
-        <li><code>(∀xR(x, P))</code> — an existential (quantified) formula</li>
+        <li><code>x</code> — a variable <em>term</em></li>
+        <li><code>P</code> — a constant <em>term</em></li>
+        <li><code>+(P, Q)</code> — an operation <em>term</em></li>
+        <li><code>(P = Q)</code> — a comparative <em>formula</em></li>
+        <li><code>R(P, Q)</code> — a relation <em>formula</em></li>
+        <li><code>~(P = Q)</code> — a negated <em>formula</em></li>
+        <li><code>(R(P, Q) ∧ S(X, Z))</code> — a logical <em>formula</em></li>
+        <li><code>(∀xR(x, P))</code> — an existential (quantified) <em>formula</em></li>
     </ul>
 </div>
 
@@ -139,7 +166,7 @@
         input.focus();
     }
 
-    document.querySelectorAll('.palette button').forEach(btn => {
+    document.querySelectorAll('[data-insert]').forEach(btn => {
         btn.addEventListener('click', () => insertAtCursor(btn.dataset.insert));
     });
 
