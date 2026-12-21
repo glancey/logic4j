@@ -56,7 +56,7 @@
             border: 1px solid #bbb;
             border-radius: 6px;
         }
-        #submit {
+        #submit, #tautology, #truthTable {
             font-size: 1.05rem;
             padding: 0.6rem 1.1rem;
             cursor: pointer;
@@ -64,8 +64,20 @@
             border-radius: 6px;
             background: #2d6cdf;
             color: #fff;
+            white-space: nowrap;
         }
         #submit:hover { background: #265fc4; }
+        #tautology, #truthTable { background: #5a6b85; }
+        #tautology:hover, #truthTable:hover { background: #4b5a71; }
+        #tautology:disabled, #truthTable:disabled {
+            background: #c2c8d0; color: #eef; cursor: not-allowed;
+        }
+        #result table { border-collapse: collapse; margin-top: 0.6rem; font-size: 0.95rem; }
+        #result th, #result td {
+            border: 1px solid #b7c0cc; padding: 0.3rem 0.7rem; text-align: center;
+        }
+        #result th { background: rgba(127,127,127,0.12); }
+        #result td.result { font-weight: 600; }
         #result {
             margin-top: 1.25rem;
             padding: 1rem;
@@ -126,6 +138,8 @@
     <input id="input" type="text" autocomplete="off" autofocus
            placeholder="e.g. (R(P, Q) ∧ (∃x(x = P)))">
     <button id="submit" type="submit">Submit</button>
+    <button id="tautology" type="button" disabled title="submit a valid formula first">Tautology?</button>
+    <button id="truthTable" type="button" disabled title="submit a valid formula first">Truth table</button>
 </form>
 
 <div id="result" role="status" aria-live="polite"></div>
@@ -147,6 +161,17 @@
 <script>
     const input = document.getElementById('input');
     const result = document.getElementById('result');
+    const formulaActions = [document.getElementById('tautology'), document.getElementById('truthTable')];
+
+    // the formula-only actions apply to whatever was last submitted, so any edit
+    // disables them until a valid formula is submitted again
+    function enableFormulaActions(enabled) {
+        formulaActions.forEach(b => {
+            b.disabled = !enabled;
+            b.title = enabled ? b.textContent : 'submit a valid formula first';
+        });
+    }
+    input.addEventListener('input', () => enableFormulaActions(false));
 
     function insertAtCursor(text) {
         const start = input.selectionStart ?? input.value.length;
@@ -155,6 +180,7 @@
         const caret = start + text.length;
         input.setSelectionRange(caret, caret);
         input.focus();
+        enableFormulaActions(false);
     }
 
     document.querySelectorAll('[data-insert]').forEach(btn => {
@@ -174,7 +200,11 @@
     wirePicker(document.getElementById('pickLogical'));
 
     document.querySelectorAll('.examples code').forEach(ex => {
-        ex.addEventListener('click', () => { input.value = ex.textContent; input.focus(); });
+        ex.addEventListener('click', () => {
+            input.value = ex.textContent;
+            input.focus();
+            enableFormulaActions(false);
+        });
     });
 
     document.getElementById('form').addEventListener('submit', async (e) => {
@@ -191,9 +221,70 @@
                 result.innerHTML =
                     '<span class="type">✓ Valid ' + data.kind + '</span> — ' + data.type +
                     '\nParsed as: <code>' + escapeHtml(data.symbol) + '</code>';
+                // tautology / truth table apply to formulas only
+                enableFormulaActions(data.kind === 'formula');
             } else {
                 result.className = 'err';
                 result.innerHTML = '<span class="type">✗ Not a valid term or formula</span>\n' +
+                    escapeHtml(data.error);
+                enableFormulaActions(false);
+            }
+        } catch (err) {
+            result.className = 'err';
+            result.textContent = 'Request failed: ' + err;
+        }
+    });
+
+    document.getElementById('truthTable').addEventListener('click', async () => {
+        try {
+            const res = await fetch('/api/truth-table', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ input: input.value })
+            });
+            const data = await res.json();
+            if (data.valid) {
+                result.className = 'ok';
+                result.innerHTML = renderTruthTable(data);
+            } else {
+                result.className = 'err';
+                result.innerHTML = '<span class="type">✗ Not a valid formula</span>\n' +
+                    escapeHtml(data.error);
+            }
+        } catch (err) {
+            result.className = 'err';
+            result.textContent = 'Request failed: ' + err;
+        }
+    });
+
+    function renderTruthTable(data) {
+        const head = data.atoms.map(a => '<th>' + escapeHtml(a) + '</th>').join('') +
+            '<th>' + escapeHtml(data.symbol) + '</th>';
+        const body = data.rows.map(row => {
+            const cells = row.values.map(v => '<td>' + v + '</td>').join('');
+            return '<tr>' + cells + '<td class="result">' + row.result + '</td></tr>';
+        }).join('');
+        return '<span class="type">Truth table</span>' +
+            '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+    }
+
+    document.getElementById('tautology').addEventListener('click', async () => {
+        try {
+            const res = await fetch('/api/validate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ input: input.value })
+            });
+            const data = await res.json();
+            if (data.valid) {
+                result.className = data.tautology ? 'ok' : 'err';
+                result.innerHTML = '<span class="type">' +
+                    (data.tautology ? '✓ Tautology' : '✗ Not a tautology') + '</span>' +
+                    ' — true under ' + (data.tautology ? 'every' : 'some but not every') +
+                    ' assignment\nFormula: <code>' + escapeHtml(data.symbol) + '</code>';
+            } else {
+                result.className = 'err';
+                result.innerHTML = '<span class="type">✗ Not a valid formula</span>\n' +
                     escapeHtml(data.error);
             }
         } catch (err) {
