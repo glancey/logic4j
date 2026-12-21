@@ -37,7 +37,7 @@ final class Signature {
     static final List<String> RELATIONS = List.of("R", "S", "T");
 
     /** The fewest arguments a relation may take. */
-    static final int RELATION_MIN_ARITY = 2;
+    static final int RELATION_MIN_ARITY = 1;
 
     private static final Map<String, Integer> OPERATION_ARITY = arityMap(OPERATIONS);
 

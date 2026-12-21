@@ -47,7 +47,7 @@ class ParseControllerTest {
                 .andExpect(jsonPath("$.operations[5].symbol").value(">"))
                 .andExpect(jsonPath("$.operations[5].arity").value(2))
                 .andExpect(jsonPath("$.relations").value(org.hamcrest.Matchers.contains("R", "S", "T")))
-                .andExpect(jsonPath("$.relationMinArity").value(2));
+                .andExpect(jsonPath("$.relationMinArity").value(1));
     }
 
     // --- /api/parse --------------------------------------------------------
@@ -84,11 +84,12 @@ class ParseControllerTest {
     }
 
     @Test
-    void rejectsRelationWithTooFewArguments() throws Exception {
+    void parsesUnaryRelation() throws Exception {
         send("/api/parse", "{\"input\":\"R(P)\"}", r -> r
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valid").value(false))
-                .andExpect(jsonPath("$.error").value(containsString("at least 2 arguments"))));
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.type").value("Relation"))
+                .andExpect(jsonPath("$.symbol").value("R(P)")));
     }
 
     @Test
@@ -156,11 +157,20 @@ class ParseControllerTest {
     }
 
     @Test
-    void rejectsRelationWithTooFewArgumentsWhenBuilding() throws Exception {
+    void buildsUnaryRelation() throws Exception {
         send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[\"P\"]}", r -> r
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.type").value("Relation"))
+                .andExpect(jsonPath("$.symbol").value("R(P)")));
+    }
+
+    @Test
+    void rejectsRelationWithNoArgumentsWhenBuilding() throws Exception {
+        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[]}", r -> r
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
-                .andExpect(jsonPath("$.error").value(containsString("at least 2 arguments"))));
+                .andExpect(jsonPath("$.error").value(containsString("positive integer"))));
     }
 
     // --- /api/build errors -------------------------------------------------
