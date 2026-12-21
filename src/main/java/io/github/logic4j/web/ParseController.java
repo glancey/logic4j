@@ -52,12 +52,13 @@ public class ParseController {
 
     /** The symbols the app recognises, for the client to build its menus. */
     public record SignatureResponse(List<Signature.SymbolDef> operations, List<String> constants,
-                                    List<Signature.SymbolDef> relations) {
+                                    List<String> relations, int relationMinArity) {
     }
 
     @GetMapping(value = "/api/signature", produces = MediaType.APPLICATION_JSON_VALUE)
     public SignatureResponse signature() {
-        return new SignatureResponse(Signature.OPERATIONS, Signature.CONSTANTS, Signature.RELATIONS);
+        return new SignatureResponse(Signature.OPERATIONS, Signature.CONSTANTS,
+                Signature.RELATIONS, Signature.RELATION_MIN_ARITY);
     }
 
     @PostMapping(value = "/api/parse",

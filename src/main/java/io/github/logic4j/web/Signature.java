@@ -27,17 +27,19 @@ final class Signature {
             new SymbolDef("+", 2),
             new SymbolDef("-", 2),
             new SymbolDef("/", 2),
-            new SymbolDef("%", 1));
+            new SymbolDef("%", 1),
+            new SymbolDef("<", 2),
+            new SymbolDef(">", 2));
 
     static final List<String> CONSTANTS = List.of("P", "Q", "X", "Z");
 
-    static final List<SymbolDef> RELATIONS = List.of(
-            new SymbolDef("R", 2),
-            new SymbolDef("S", 2),
-            new SymbolDef("T", 2));
+    /** Relation symbols are variadic: each takes {@link #RELATION_MIN_ARITY} or more arguments. */
+    static final List<String> RELATIONS = List.of("R", "S", "T");
+
+    /** The fewest arguments a relation may take. */
+    static final int RELATION_MIN_ARITY = 2;
 
     private static final Map<String, Integer> OPERATION_ARITY = arityMap(OPERATIONS);
-    private static final Map<String, Integer> RELATION_ARITY = arityMap(RELATIONS);
 
     private Signature() {
     }
@@ -48,7 +50,7 @@ final class Signature {
 
     /** @return {@code true} if {@code name} is a defined relation symbol. */
     static boolean isRelationName(String name) {
-        return RELATION_ARITY.containsKey(name);
+        return RELATIONS.contains(name);
     }
 
     /**
@@ -96,21 +98,24 @@ final class Signature {
     }
 
     private static void requireOperation(String symbol, int arity) {
-        requireArity("operation", symbol, arity, OPERATION_ARITY.get(symbol));
+        Integer defined = OPERATION_ARITY.get(symbol);
+        if (defined == null) {
+            throw new IllegalArgumentException("\"" + symbol + "\" is not a defined operation");
+        }
+        if (defined != arity) {
+            throw new IllegalArgumentException(
+                    "operation \"" + symbol + "\" has arity " + defined + ", not " + arity);
+        }
     }
 
     private static void requireRelation(String symbol, int arity) {
-        requireArity("relation", symbol, arity, RELATION_ARITY.get(symbol));
-    }
-
-    private static void requireArity(String kind, String symbol, int used, Integer defined) {
-        if (defined == null) {
-            throw new IllegalArgumentException(
-                    "\"" + symbol + "\" is not a defined " + kind);
+        if (!RELATIONS.contains(symbol)) {
+            throw new IllegalArgumentException("\"" + symbol + "\" is not a defined relation");
         }
-        if (defined != used) {
+        if (arity < RELATION_MIN_ARITY) {
             throw new IllegalArgumentException(
-                    kind + " \"" + symbol + "\" has arity " + defined + ", not " + used);
+                    "relation \"" + symbol + "\" takes at least " + RELATION_MIN_ARITY
+                            + " arguments, not " + arity);
         }
     }
 }

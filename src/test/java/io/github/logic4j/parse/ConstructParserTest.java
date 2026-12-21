@@ -73,6 +73,27 @@ class ConstructParserTest {
     }
 
     @Test
+    void parsesComparativeWithoutOuterParentheses() {
+        Object node = ConstructParser.parse("C = D");
+        assertInstanceOf(Comparative_Formula.class, node);
+        assertEquals("(C = D)", ((Formula) node).symbol());
+    }
+
+    @Test
+    void parsesLogicalWithoutOuterParentheses() {
+        Object node = ConstructParser.parse("p(C) ∧ q(D)");
+        assertInstanceOf(Logical_Formula.class, node);
+        assertEquals("(p(C) ∧ q(D))", ((Formula) node).symbol());
+    }
+
+    @Test
+    void parsesQuantifiedWithoutOuterParentheses() {
+        Object node = ConstructParser.parse("∀x(C = D)");
+        assertInstanceOf(Existential_Formula.class, node);
+        assertEquals("(∀x(C = D))", ((Formula) node).symbol());
+    }
+
+    @Test
     void parsesQuantifiedVariableAdjacentToRelationBody() {
         // the bound variable is immediately followed by its body, no separator
         Object node = ConstructParser.parse("(∃xp(x))");

@@ -41,7 +41,10 @@ import java.util.regex.Pattern;
  *
  * <p>Whitespace between tokens is tolerated. A name beginning with a lower-case
  * letter is always treated as a relation (formula) and one beginning with an
- * upper-case letter as an operation (term).</p>
+ * upper-case letter as an operation (term). The outermost parentheses of a
+ * top-level comparative, logical or quantified formula may be omitted, so
+ * {@code P = Q} parses the same as {@code (P = Q)}; inner formulas still require
+ * their parentheses.</p>
  *
  * <p>The structural list wrappers {@link Term_List} and
  * {@link io.github.logic4j.constructs.Formula_List} are intentionally out of
@@ -104,12 +107,51 @@ public final class ConstructParser {
         if (!parser.hasNext()) {
             throw new ParseException("input is empty", 0);
         }
-        Object node = parser.parseElement();
+        Object node = parser.parseTopLevel();
         parser.skipWhitespace();
         if (parser.hasNext()) {
             throw new ParseException("unexpected trailing input", parser.pos);
         }
         return node;
+    }
+
+    /**
+     * Parses the whole input, permitting the outermost parentheses of a
+     * comparative, logical or quantified formula to be omitted — so
+     * {@code P = Q} and {@code R(P, Q) ∧ S(X, Z)} parse the same as their fully
+     * parenthesised forms. Inner formulas still require their parentheses.
+     */
+    private Object parseTopLevel() {
+        skipWhitespace();
+        if (!hasNext()) {
+            throw new ParseException("unexpected end of input", pos);
+        }
+        char c = peek();
+        if (c == Logical_Symbol.FOR_EACH || c == Logical_Symbol.EXISTS) {
+            pos++;
+            Variable variable = parseBoundVariable();
+            Formula formula = asFormula(parseElement(), "body of a quantifier");
+            return guard(() -> new Existential_Formula(variable, formula, new Logical_Symbol(c)));
+        }
+        Object left = parseElement();
+        skipWhitespace();
+        if (!hasNext()) {
+            return left;
+        }
+        char op = peek();
+        if (op == Logical_Symbol.EQUALS) {
+            pos++;
+            Term right = asTerm(parseElement(), "right side of '='");
+            Term leftTerm = asTerm(left, "left side of '='");
+            return guard(() -> new Comparative_Formula(leftTerm, right));
+        }
+        if (isConnective(op)) {
+            pos++;
+            Formula right = asFormula(parseElement(), "right side of a connective");
+            Formula leftFormula = asFormula(left, "left side of a connective");
+            return guard(() -> new Logical_Formula(leftFormula, new Logical_Symbol(op), right));
+        }
+        return left;
     }
 
     /** Parses one element, which may be a {@link Term} or a {@link Formula}. */

@@ -8,15 +8,15 @@
         :root { color-scheme: light dark; }
         body {
             font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-            max-width: 680px;
+            max-width: 760px;
             margin: 3rem auto;
             padding: 0 1rem;
             line-height: 1.5;
         }
+        .fieldsets { display: flex; flex-wrap: wrap; gap: 0.9rem; }
+        .fieldsets .group { flex: 1 1 320px; margin: 0.9rem 0 0; }
         h1 { margin-bottom: 0.25rem; }
         p.sub { margin-top: 0; color: #666; }
-        .sig { margin-top: 0.75rem; font-size: 0.9rem; color: #555; }
-        .sig code { background: rgba(127,127,127,0.12); padding: 0 0.25rem; border-radius: 4px; }
         .group {
             border: 1px solid #d5dbe2;
             border-radius: 8px;
@@ -83,53 +83,44 @@
 </head>
 <body>
 <h1>logic4j</h1>
-<p class="sub">Build a first-order-logic <strong>term</strong> or <strong>formula</strong> over the fixed
-    signature below, then submit to parse it.</p>
+<p class="sub">Build a first-order-logic <strong>term</strong> or <strong>formula</strong> using only the
+    allowed symbols below, lower-case letter for variables, parenthesis and comma for punctuation then submit to parse it.</p>
 
-<p class="sig" id="sig"></p>
+<div class="fieldsets">
+    <fieldset class="group">
+        <legend>Terms <span class="hint">— name a value</span></legend>
+        <div class="row">
+            <label>Constant
+                <select id="pickConstant"><option value="">insert…</option></select>
+            </label>
+            <label>Operation
+                <select id="pickOperation"><option value="">insert…</option></select>
+            </label>
+        </div>
+    </fieldset>
 
-<fieldset class="group">
-    <legend>Terms <span class="hint">— name a value</span></legend>
-    <div class="row">
-        <label>Constant
-            <select id="pickConstant"><option value="">insert…</option></select>
-        </label>
-        <label>Operation
-            <select id="pickOperation"><option value="">insert…</option></select>
-        </label>
-        <span class="typed">Variable — type any lower-case letter (e.g. <code>x</code>)</span>
-    </div>
-</fieldset>
-
-<fieldset class="group">
-    <legend>Formulas <span class="hint">— true or false</span></legend>
-    <div class="row">
-        <label>Relation
-            <select id="pickRelation"><option value="">insert…</option></select>
-        </label>
-        <button type="button" class="sym" data-insert="=" title="equality of two terms">=</button>
-        <span class="divider"></span>
-        <button type="button" class="sym" data-insert="∧" title="and">∧</button>
-        <button type="button" class="sym" data-insert="∨" title="or">∨</button>
-        <button type="button" class="sym" data-insert="→" title="if">→</button>
-        <button type="button" class="sym" data-insert="↔" title="iff">↔</button>
-        <button type="button" class="sym" data-insert="~" title="not">~</button>
-        <span class="divider"></span>
-        <button type="button" class="sym" data-insert="∀" title="for each">∀</button>
-        <button type="button" class="sym" data-insert="∃" title="exists">∃</button>
-    </div>
-    <p class="note">The connectives <code>∧ ∨ → ↔ ~</code> and quantifiers <code>∀ ∃</code> combine
-        <strong>formulas</strong>, not terms. Use <code>=</code> or a relation to turn terms into a formula.</p>
-</fieldset>
-
-<fieldset class="group">
-    <legend>Punctuation</legend>
-    <div class="row">
-        <button type="button" class="sym" data-insert="(" title="left parenthesis">(</button>
-        <button type="button" class="sym" data-insert=")" title="right parenthesis">)</button>
-        <button type="button" class="sym" data-insert=", " title="argument separator">,</button>
-    </div>
-</fieldset>
+    <fieldset class="group">
+        <legend>Formulas <span class="hint">— true or false</span></legend>
+        <div class="row">
+            <label>Relation
+                <select id="pickRelation"><option value="">insert…</option></select>
+            </label>
+            <label>Logical Symbols
+                <select id="pickLogical">
+                    <option value="">insert…</option>
+                    <option value="=">= (equals)</option>
+                    <option value="∧">∧ (and)</option>
+                    <option value="∨">∨ (or)</option>
+                    <option value="→">→ (if)</option>
+                    <option value="↔">↔ (iff)</option>
+                    <option value="~">~ (not)</option>
+                    <option value="∀">∀ (for each)</option>
+                    <option value="∃">∃ (exists)</option>
+                </select>
+            </label>
+        </div>
+    </fieldset>
+</div>
 
 <form id="form">
     <input id="input" type="text" autocomplete="off" autofocus
@@ -180,6 +171,7 @@
     wirePicker(document.getElementById('pickConstant'));
     wirePicker(document.getElementById('pickOperation'));
     wirePicker(document.getElementById('pickRelation'));
+    wirePicker(document.getElementById('pickLogical'));
 
     document.querySelectorAll('.examples code').forEach(ex => {
         ex.addEventListener('click', () => { input.value = ex.textContent; input.focus(); });
@@ -210,12 +202,17 @@
         }
     });
 
+    // e.g. "+ (takes 2 arguments)" / "% (takes 1 argument)"
+    function withArgs(def) {
+        return def.symbol + ' (takes ' + def.arity + (def.arity === 1 ? ' argument)' : ' arguments)');
+    }
+
     function fillPicker(id, items) {
         const select = document.getElementById(id);
         for (const it of items) {
             const opt = document.createElement('option');
             opt.value = it.symbol;
-            opt.textContent = it.arity > 0 ? (it.symbol + '  (arity ' + it.arity + ')') : it.symbol;
+            opt.textContent = it.arity > 0 ? withArgs(it) : it.symbol;
             select.appendChild(opt);
         }
     }
@@ -227,14 +224,13 @@
         } catch (err) { /* leave empty */ }
         fillPicker('pickConstant', sig.constants.map(s => ({ symbol: s, arity: 0 })));
         fillPicker('pickOperation', sig.operations);
-        fillPicker('pickRelation', sig.relations);
-        const ops = sig.operations.map(d => d.symbol + '/' + d.arity).join(', ');
-        const rels = sig.relations.map(d => d.symbol + '/' + d.arity).join(', ');
-        document.getElementById('sig').innerHTML =
-            'Signature — operations: <code>' + escapeHtml(ops) + '</code> · ' +
-            'constants: <code>' + escapeHtml(sig.constants.join(', ')) + '</code> · ' +
-            'relations: <code>' + escapeHtml(rels) + '</code>. ' +
-            'Variables are any lower-case letter.';
+        const relSelect = document.getElementById('pickRelation');
+        for (const r of sig.relations) {
+            const opt = document.createElement('option');
+            opt.value = r;
+            opt.textContent = r + '  (takes ' + sig.relationMinArity + ' or more arguments)';
+            relSelect.appendChild(opt);
+        }
     })();
 
     function escapeHtml(s) {

@@ -37,14 +37,17 @@ class ParseControllerTest {
         mvc.perform(get("/api/signature"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.constants").value(org.hamcrest.Matchers.contains("P", "Q", "X", "Z")))
-                .andExpect(jsonPath("$.operations.length()").value(4))
+                .andExpect(jsonPath("$.operations.length()").value(6))
                 .andExpect(jsonPath("$.operations[0].symbol").value("+"))
                 .andExpect(jsonPath("$.operations[0].arity").value(2))
                 .andExpect(jsonPath("$.operations[3].symbol").value("%"))
                 .andExpect(jsonPath("$.operations[3].arity").value(1))
-                .andExpect(jsonPath("$.relations.length()").value(3))
-                .andExpect(jsonPath("$.relations[0].symbol").value("R"))
-                .andExpect(jsonPath("$.relations[0].arity").value(2));
+                .andExpect(jsonPath("$.operations[4].symbol").value("<"))
+                .andExpect(jsonPath("$.operations[4].arity").value(2))
+                .andExpect(jsonPath("$.operations[5].symbol").value(">"))
+                .andExpect(jsonPath("$.operations[5].arity").value(2))
+                .andExpect(jsonPath("$.relations").value(org.hamcrest.Matchers.contains("R", "S", "T")))
+                .andExpect(jsonPath("$.relationMinArity").value(2));
     }
 
     // --- /api/parse --------------------------------------------------------
@@ -69,6 +72,32 @@ class ParseControllerTest {
                 .andExpect(jsonPath("$.kind").value("formula"))
                 .andExpect(jsonPath("$.type").value("Relation"))
                 .andExpect(jsonPath("$.symbol").value("R(P, Q)")));
+    }
+
+    @Test
+    void parsesRelationWithMoreThanTwoArguments() throws Exception {
+        send("/api/parse", "{\"input\":\"R(P, Q, X)\"}", r -> r
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.type").value("Relation"))
+                .andExpect(jsonPath("$.symbol").value("R(P, Q, X)")));
+    }
+
+    @Test
+    void rejectsRelationWithTooFewArguments() throws Exception {
+        send("/api/parse", "{\"input\":\"R(P)\"}", r -> r
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.error").value(containsString("at least 2 arguments"))));
+    }
+
+    @Test
+    void parsesWithoutOutermostParentheses() throws Exception {
+        send("/api/parse", "{\"input\":\"R(P, Q) ∧ S(X, Z)\"}", r -> r
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.type").value("Logical_Formula"))
+                .andExpect(jsonPath("$.symbol").value("(R(P, Q) ∧ S(X, Z))")));
     }
 
     @Test
@@ -115,6 +144,23 @@ class ParseControllerTest {
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Relation"))
                 .andExpect(jsonPath("$.symbol").value("R(P, Q)")));
+    }
+
+    @Test
+    void buildsVariadicRelation() throws Exception {
+        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"S\",\"args\":[\"P\",\"Q\",\"X\"]}", r -> r
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.type").value("Relation"))
+                .andExpect(jsonPath("$.symbol").value("S(P, Q, X)")));
+    }
+
+    @Test
+    void rejectsRelationWithTooFewArgumentsWhenBuilding() throws Exception {
+        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[\"P\"]}", r -> r
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.error").value(containsString("at least 2 arguments"))));
     }
 
     // --- /api/build errors -------------------------------------------------
