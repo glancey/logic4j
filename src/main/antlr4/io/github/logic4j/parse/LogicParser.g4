@@ -2,9 +2,9 @@ parser grammar LogicParser;
 
 options { tokenVocab = LogicLexer; }
 
-// Mirrors docs/grammar.ebnf. The tree is generic; the semantic distinctions
-// (operation vs relation, term vs formula) are applied by ConstructBuilder,
-// which cannot be expressed in the grammar alone.
+// The tree is generic; the semantic distinctions (operation vs relation, term
+// vs formula) are applied by ConstructBuilder, which cannot be expressed in the
+// grammar alone.
 
 start : topLevel EOF ;
 

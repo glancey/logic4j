@@ -15,10 +15,10 @@ import org.antlr.v4.runtime.Token;
  * {@link Term} and {@link Formula} constructs back into those constructs.
  *
  * <p>The accepted grammar is defined by the ANTLR {@code LogicLexer}/
- * {@code LogicParser} grammars (see {@code src/main/antlr4} and
- * {@code docs/grammar.ebnf}); this class drives the generated parser and hands
- * the tree to {@link ConstructBuilder}, which builds the constructs and applies
- * the semantic rules (operation vs relation, term vs formula).</p>
+ * {@code LogicParser} grammars (see {@code src/main/antlr4}); this class drives
+ * the generated parser and hands the tree to {@link ConstructBuilder}, which
+ * builds the constructs and applies the semantic rules (operation vs relation,
+ * term vs formula).</p>
  *
  * <p>A name beginning with a lower-case letter is treated as a relation (and so
  * a formula) and one beginning with an upper-case letter as an operation (a

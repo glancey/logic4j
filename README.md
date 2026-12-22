@@ -54,7 +54,7 @@ than hand-written. The sources live under `src/main/antlr4/io/github/logic4j/par
 - `LogicLexer.g4` — the tokens (parentheses, comma, `=`, the connectives `∧ ∨ → ↔`,
   negation `~`, the quantifiers `∀ ∃`, names and variables). A lexer mode reads the
   variable bound by a quantifier on its own, so it may abut its body (e.g. `∃xp(x)`).
-- `LogicParser.g4` — the term/formula syntax, mirroring [`docs/grammar.ebnf`](docs/grammar.ebnf).
+- `LogicParser.g4` — the term/formula syntax.
 
 The grammar produces a generic parse tree; it deliberately does **not** encode the
 two semantic decisions the language needs — whether a `name(...)` application is a

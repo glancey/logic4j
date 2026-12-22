@@ -1,6 +1,6 @@
 lexer grammar LogicLexer;
 
-// Tokens for the term/formula syntax (see docs/grammar.ebnf).
+// Tokens for the term/formula syntax.
 
 FORALL : '∀' -> pushMode(VAR) ;   // ∀
 EXISTS : '∃' -> pushMode(VAR) ;   // ∃
