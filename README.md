@@ -46,6 +46,34 @@ Parsing is handled by `io.github.logic4j.parse.ConstructParser`, which reads the
 rendering produced by each construct's `symbol()` method back into a `Term` or
 `Formula`.
 
+## Parsing (ANTLR)
+
+The parser is generated from an [ANTLR 4](https://www.antlr.org/) grammar rather
+than hand-written. The sources live under `src/main/antlr4/io/github/logic4j/parse`:
+
+- `LogicLexer.g4` — the tokens (parentheses, comma, `=`, the connectives `∧ ∨ → ↔`,
+  negation `~`, the quantifiers `∀ ∃`, names and variables). A lexer mode reads the
+  variable bound by a quantifier on its own, so it may abut its body (e.g. `∃xp(x)`).
+- `LogicParser.g4` — the term/formula syntax, mirroring [`docs/grammar.ebnf`](docs/grammar.ebnf).
+
+The grammar produces a generic parse tree; it deliberately does **not** encode the
+two semantic decisions the language needs — whether a `name(...)` application is a
+relation or an operation (which depends on the signature), and whether each position
+holds a term or a formula. Those are applied by `ConstructBuilder`, a visitor over the
+tree that builds the `Term`/`Formula` constructs and reports problems as
+`ParseException`. `ConstructParser` is a thin facade that drives the generated
+lexer/parser and runs the visitor, so callers are unaffected by the generator.
+
+Code generation runs automatically during the Maven `generate-sources` phase (the
+`antlr4-maven-plugin`), writing the lexer, parser and visitor into
+`target/generated-sources/antlr4`. A plain build therefore regenerates them:
+
+```bash
+mvn generate-sources   # or any later phase, e.g. mvn test
+```
+
+The `.g4` grammars are the source of truth; the generated Java is not committed.
+
 ## Requirements
 
 - Java 27+
