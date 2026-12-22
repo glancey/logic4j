@@ -1,0 +1,42 @@
+(* Grammar of logic4j terms and formulas, in EBNF.
+   Generated from the constructs and primitives by
+   io.github.logic4j.parse.Grammar; do not edit by hand. *)
+
+(* ===== Lexical ===== *)
+lower       = "a" | "b" | … | "z" ;
+upper       = "A" | "B" | … | "Z" ;
+prime       = "′" ;                       (* U+2032 *)
+
+variable    = lower , { prime } ;            (* Individual_Variable *)
+
+(* operation/constant symbols: one code point; not whitespace, ",",
+   a prime, or a logical symbol. Upper-case initial by convention. *)
+op_symbol   = upper ;
+(* relation symbols: one or more such chars; lower-case initial. *)
+rel_symbol  = lower , { lower | upper } ;
+
+connective  = "∧" | "∨" | "→" | "↔" ;   (* binary *)
+quantifier  = "∀" | "∃" ;
+
+(* ===== Terms ===== *)
+term        = variable | constant | operation ;
+constant    = op_symbol ;                    (* nullary operation symbol *)
+operation   = op_symbol , "(" , term , { "," , term } , ")" ;  (* arity >= 1 *)
+
+(* ===== Formulas ===== *)
+formula     = comparative | relation | negation | logical | quantified ;
+comparative = "(" , term , "=" , term , ")" ;
+relation    = rel_symbol , "(" , term , { "," , term } , ")" ;  (* arity >= 1 *)
+negation    = "~" , formula ;            (* unary prefix, no parentheses *)
+logical     = "(" , formula , connective , formula , ")" ;
+quantified  = "(" , quantifier , variable , formula , ")" ;
+
+(* ===== Top level ===== *)
+(* parse() reads one term or formula; the OUTERMOST parentheses of a
+   comparative, logical or quantified formula may be dropped, so
+   inner formulas still require their parentheses. *)
+input       = term
+            | formula
+            | term , "=" , term                  (* bare comparative *)
+            | formula , connective , formula         (* bare logical *)
+            | quantifier , variable , formula ;      (* bare quantified *)
