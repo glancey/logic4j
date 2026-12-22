@@ -143,8 +143,15 @@ public final class Sentence {
         }
     }
 
+    /** @return the set of variables occurring in {@code term}. */
+    public static Set<Variable> variablesOf(Term term) {
+        Set<Variable> variables = new HashSet<>();
+        collectVariables(term, variables);
+        return variables;
+    }
+
     /** @return whether variable {@code x} occurs anywhere in {@code term}. */
-    private static boolean occursIn(Variable x, Term term) {
+    public static boolean occursIn(Variable x, Term term) {
         switch (term) {
             case Variable variable -> {
                 return variable.equals(x);

@@ -24,4 +24,12 @@ public class ParseException extends RuntimeException {
     public int position() {
         return position;
     }
+
+    /**
+     * @return the message followed by the position when one is known, e.g.
+     *     {@code "unexpected trailing input (position 5)"}
+     */
+    public String describe() {
+        return position > 0 ? getMessage() + " (position " + position + ")" : getMessage();
+    }
 }

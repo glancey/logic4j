@@ -41,8 +41,7 @@ public class ValidateController {
             Formula formula = Parse.parseFormula(request.input());
             return new ValidateResponse(true, Validator.isTautology(formula), formula.symbol(), null);
         } catch (ParseException e) {
-            String where = e.position() > 0 ? " (position " + e.position() + ")" : "";
-            return new ValidateResponse(false, null, null, e.getMessage() + where);
+            return new ValidateResponse(false, null, null, e.describe());
         } catch (IllegalArgumentException e) {
             return new ValidateResponse(false, null, null, e.getMessage());
         }
@@ -70,8 +69,7 @@ public class ValidateController {
             Validator.TruthTable table = Validator.truthTable(formula);
             return new TruthTableResponse(true, formula.symbol(), table.atoms(), table.rows(), null);
         } catch (ParseException e) {
-            String where = e.position() > 0 ? " (position " + e.position() + ")" : "";
-            return new TruthTableResponse(false, null, null, null, e.getMessage() + where);
+            return new TruthTableResponse(false, null, null, null, e.describe());
         } catch (IllegalArgumentException e) {
             return new TruthTableResponse(false, null, null, null, e.getMessage());
         }

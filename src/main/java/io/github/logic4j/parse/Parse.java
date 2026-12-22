@@ -68,8 +68,7 @@ public final class Parse {
             Term term = (Term) node;
             return Result.ok("term", node, term.symbol());
         } catch (ParseException e) {
-            String where = e.position() > 0 ? " (position " + e.position() + ")" : "";
-            return Result.error(e.getMessage() + where);
+            return Result.error(e.describe());
         } catch (IllegalArgumentException e) {
             return Result.error(e.getMessage());
         }
@@ -100,8 +99,7 @@ public final class Parse {
                 default -> Result.error("unknown kind: " + kind);
             };
         } catch (ParseException e) {
-            String where = e.position() > 0 ? " (position " + e.position() + ")" : "";
-            return Result.error("argument: " + e.getMessage() + where);
+            return Result.error("argument: " + e.describe());
         } catch (IllegalArgumentException e) {
             return Result.error(e.getMessage());
         }

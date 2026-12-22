@@ -371,7 +371,7 @@ public final class Axioms {
      *     {@code ∃} on a variable occurring in {@code s}.
      */
     private static boolean isFreeFor(Term s, Variable x, Formula f) {
-        return isFreeFor(f, x, variablesOf(s), new HashSet<>());
+        return isFreeFor(f, x, Sentence.variablesOf(s), new HashSet<>());
     }
 
     /** @param scope the quantified variables whose scope we are currently within. */
@@ -379,11 +379,11 @@ public final class Axioms {
                                      Set<Variable> scope) {
         switch (f) {
             case Comparative_Formula c -> {
-                return !(occursIn(x, c.left()) || occursIn(x, c.right()))
+                return !(Sentence.occursIn(x, c.left()) || Sentence.occursIn(x, c.right()))
                         || disjoint(scope, sVariables);
             }
             case Relation r -> {
-                return !occursIn(x, r.arguments()) || disjoint(scope, sVariables);
+                return !Sentence.occursIn(x, r.arguments()) || disjoint(scope, sVariables);
             }
             case Logical_Formula l -> {
                 return isFreeFor(l.left(), x, sVariables, scope)
@@ -407,38 +407,6 @@ public final class Axioms {
     }
 
     // --- helpers -----------------------------------------------------------
-
-    private static boolean occursIn(Variable x, Term term) {
-        switch (term) {
-            case Variable v -> {
-                return v.equals(x);
-            }
-            case Operation op -> {
-                return occursIn(x, op.arguments());
-            }
-            case Term_List list -> {
-                return list.terms().stream().anyMatch(t -> occursIn(x, t));
-            }
-            default -> {
-                return false;
-            }
-        }
-    }
-
-    private static Set<Variable> variablesOf(Term term) {
-        Set<Variable> variables = new HashSet<>();
-        collectVariables(term, variables);
-        return variables;
-    }
-
-    private static void collectVariables(Term term, Set<Variable> variables) {
-        switch (term) {
-            case Variable v -> variables.add(v);
-            case Operation op -> collectVariables(op.arguments(), variables);
-            case Term_List list -> list.terms().forEach(t -> collectVariables(t, variables));
-            default -> { }
-        }
-    }
 
     private static boolean disjoint(Set<Variable> a, Set<Variable> b) {
         return a.stream().noneMatch(b::contains);
@@ -466,8 +434,8 @@ public final class Axioms {
         Replacement(Term s, Term t) {
             this.s = s;
             this.t = t;
-            this.sVariables = variablesOf(s);
-            this.tVariables = variablesOf(t);
+            this.sVariables = Sentence.variablesOf(s);
+            this.tVariables = Sentence.variablesOf(t);
         }
 
         Formula replace(Formula f, Set<Variable> scope) {
@@ -524,8 +492,8 @@ public final class Axioms {
         Substitution(Term s, Term t) {
             this.s = s;
             this.t = t;
-            this.sVariables = variablesOf(s);
-            this.tVariables = variablesOf(t);
+            this.sVariables = Sentence.variablesOf(s);
+            this.tVariables = Sentence.variablesOf(t);
         }
 
         boolean matches(Formula f1, Formula f2, Set<Variable> scope) {

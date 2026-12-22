@@ -122,19 +122,7 @@ public final class Validator {
      *     the formula (e.g. a quantifier)
      */
     public static boolean isTautology(Formula formula) {
-        List<Formula> atoms = new ArrayList<>();
-        collectAtoms(formula, atoms);
-        int combinations = 1 << atoms.size();
-        for (int mask = 0; mask < combinations; mask++) {
-            Map<Formula, Character> assignment = new HashMap<>();
-            for (int i = 0; i < atoms.size(); i++) {
-                assignment.put(atoms.get(i), (mask & (1 << i)) != 0 ? TRUE : FALSE);
-            }
-            if (evaluate(formula, assignment) != TRUE) {
-                return false;
-            }
-        }
-        return true;
+        return truthTable(formula).rows().stream().allMatch(row -> row.result() == TRUE);
     }
 
     /**
