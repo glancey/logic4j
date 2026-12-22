@@ -56,7 +56,7 @@
             border: 1px solid #bbb;
             border-radius: 6px;
         }
-        #submit, #tautology, #truthTable {
+        #submit, #tautology, #truthTable, #ast {
             font-size: 1.05rem;
             padding: 0.6rem 1.1rem;
             cursor: pointer;
@@ -67,11 +67,13 @@
             white-space: nowrap;
         }
         #submit:hover { background: #265fc4; }
-        #tautology, #truthTable { background: #5a6b85; }
-        #tautology:hover, #truthTable:hover { background: #4b5a71; }
+        #tautology, #truthTable, #ast { background: #5a6b85; }
+        #tautology:hover, #truthTable:hover, #ast:hover { background: #4b5a71; }
         #tautology:disabled, #truthTable:disabled {
             background: #c2c8d0; color: #eef; cursor: not-allowed;
         }
+        #result pre.tree { font-family: ui-monospace, Menlo, Consolas, monospace;
+            margin: 0.6rem 0 0; line-height: 1.35; }
         #result table { border-collapse: collapse; margin-top: 0.6rem; font-size: 0.95rem; }
         #result th, #result td {
             border: 1px solid #b7c0cc; padding: 0.3rem 0.7rem; text-align: center;
@@ -140,6 +142,7 @@
     <button id="submit" type="submit">Submit</button>
     <button id="tautology" type="button" disabled title="submit a valid formula first">Tautology?</button>
     <button id="truthTable" type="button" disabled title="submit a valid formula first">Truth table</button>
+    <button id="ast" type="button" title="show the abstract-syntax tree">AST</button>
 </form>
 
 <div id="result" role="status" aria-live="polite"></div>
@@ -249,6 +252,30 @@
             } else {
                 result.className = 'err';
                 result.innerHTML = '<span class="type">✗ Not a valid formula</span>\n' +
+                    escapeHtml(data.error);
+            }
+        } catch (err) {
+            result.className = 'err';
+            result.textContent = 'Request failed: ' + err;
+        }
+    });
+
+    document.getElementById('ast').addEventListener('click', async () => {
+        try {
+            const res = await fetch('/api/ast', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ input: input.value })
+            });
+            const data = await res.json();
+            if (data.valid) {
+                result.className = 'ok';
+                result.innerHTML = '<span class="type">Abstract-syntax tree</span>' +
+                    '\n<code>' + escapeHtml(data.symbol) + '</code>' +
+                    '<pre class="tree">' + escapeHtml(data.tree) + '</pre>';
+            } else {
+                result.className = 'err';
+                result.innerHTML = '<span class="type">✗ Not a valid term or formula</span>\n' +
                     escapeHtml(data.error);
             }
         } catch (err) {
