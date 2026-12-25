@@ -11,6 +11,7 @@
 
 <div class="tabs" role="tablist" aria-label="logic4j sections">
     <button class="tab" role="tab" id="tab-dsl" aria-controls="panel-dsl" aria-selected="true">DSL</button>
+    <button class="tab" role="tab" id="tab-parse" aria-controls="panel-parse" aria-selected="false">Parse</button>
     <button class="tab" role="tab" id="tab-admin" aria-controls="panel-admin" aria-selected="false">Admin</button>
 </div>
 
@@ -20,6 +21,14 @@
         <nav class="dsl-menu" id="dslMenu" aria-label="Record types"></nav>
         <pre class="dsl-view" id="dslView">Select a record type to pretty-print it.</pre>
     </div>
+</section>
+
+<!-- Parse tab -->
+<section class="panel" id="panel-parse" role="tabpanel" aria-labelledby="tab-parse" hidden>
+    <form id="parseForm">
+        <input id="parseInput" type="text" autocomplete="off" placeholder="Enter a sentence…">
+        <button id="parseSubmit" type="submit">Submit</button>
+    </form>
 </section>
 
 <section class="panel" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
