@@ -1,4 +1,4 @@
-package io.github.logic4j.web;
+package io.github.logic4j.web.controller.admin;
 
 import io.github.logic4j.parse.Parse;
 import io.github.logic4j.parse.Signature;
@@ -35,20 +35,20 @@ public class ParseController {
                                     List<String> relations, int relationMinArity) {
     }
 
-    @GetMapping(value = "/api/signature", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/api/admin/signature", produces = MediaType.APPLICATION_JSON_VALUE)
     public SignatureResponse signature() {
         return new SignatureResponse(Signature.OPERATIONS, Signature.CONSTANTS,
                 Signature.RELATIONS, Signature.RELATION_MIN_ARITY);
     }
 
-    @PostMapping(value = "/api/parse",
+    @PostMapping(value = "/api/admin/parse",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public Parse.Result parse(@RequestBody ParseRequest request) {
         return Parse.parse(request.input());
     }
 
-    @PostMapping(value = "/api/build",
+    @PostMapping(value = "/api/admin/build",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public Parse.Result build(@RequestBody BuildRequest request) {

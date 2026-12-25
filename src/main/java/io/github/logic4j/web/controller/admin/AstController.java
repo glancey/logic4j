@@ -1,4 +1,4 @@
-package io.github.logic4j.web;
+package io.github.logic4j.web.controller.admin;
 
 import io.github.logic4j.constructs.Ast;
 import io.github.logic4j.constructs.Formula;
@@ -32,7 +32,7 @@ public class AstController {
     public record AstResponse(boolean valid, String symbol, String tree, String error) {
     }
 
-    @PostMapping(value = "/api/ast",
+    @PostMapping(value = "/api/admin/ast",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public AstResponse ast(@RequestBody AstRequest request) {

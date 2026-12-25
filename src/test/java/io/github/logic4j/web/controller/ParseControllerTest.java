@@ -1,4 +1,4 @@
-package io.github.logic4j.web;
+package io.github.logic4j.web.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.logic4j.web.controller.admin.ParseController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -30,11 +31,11 @@ class ParseControllerTest {
         void apply(ResultActions actions) throws Exception;
     }
 
-    // --- /api/signature ----------------------------------------------------
+    // --- /api/admin/signature ----------------------------------------------------
 
     @Test
     void reportsSignature() throws Exception {
-        mvc.perform(get("/api/signature"))
+        mvc.perform(get("/api/admin/signature"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.constants").value(org.hamcrest.Matchers.contains("P", "Q", "X", "Z")))
                 .andExpect(jsonPath("$.operations.length()").value(6))
@@ -50,11 +51,11 @@ class ParseControllerTest {
                 .andExpect(jsonPath("$.relationMinArity").value(1));
     }
 
-    // --- /api/parse --------------------------------------------------------
+    // --- /api/admin/parse --------------------------------------------------------
 
     @Test
     void parsesValidFormula() throws Exception {
-        send("/api/parse", "{\"input\":\"(P = Q)\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"(P = Q)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.kind").value("formula"))
@@ -66,7 +67,7 @@ class ParseControllerTest {
     void parsesUpperCaseRelationBySignature() throws Exception {
         // R is upper-case, which the default parser would read as an operation;
         // signature awareness classifies R(...) as a relation
-        send("/api/parse", "{\"input\":\"R(P, Q)\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"R(P, Q)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.kind").value("formula"))
@@ -76,7 +77,7 @@ class ParseControllerTest {
 
     @Test
     void parsesRelationWithMoreThanTwoArguments() throws Exception {
-        send("/api/parse", "{\"input\":\"R(P, Q, X)\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"R(P, Q, X)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Relation"))
@@ -85,7 +86,7 @@ class ParseControllerTest {
 
     @Test
     void parsesUnaryRelation() throws Exception {
-        send("/api/parse", "{\"input\":\"R(P)\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"R(P)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Relation"))
@@ -94,7 +95,7 @@ class ParseControllerTest {
 
     @Test
     void parsesWithoutOutermostParentheses() throws Exception {
-        send("/api/parse", "{\"input\":\"R(P, Q) ∧ S(X, Z)\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"R(P, Q) ∧ S(X, Z)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Logical_Formula"))
@@ -103,7 +104,7 @@ class ParseControllerTest {
 
     @Test
     void reportsParseError() throws Exception {
-        send("/api/parse", "{\"input\":\"(P = Q\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"(P = Q\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").isNotEmpty()));
@@ -112,17 +113,17 @@ class ParseControllerTest {
     @Test
     void rejectsSymbolOutsideSignatureWhenParsing() throws Exception {
         // C is not a defined constant
-        send("/api/parse", "{\"input\":\"(C = P)\"}", r -> r
+        send("/api/admin/parse", "{\"input\":\"(C = P)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value(containsString("not a defined constant"))));
     }
 
-    // --- /api/build success ------------------------------------------------
+    // --- /api/admin/build success ------------------------------------------------
 
     @Test
     void buildsConstant() throws Exception {
-        send("/api/build", "{\"kind\":\"constant\",\"symbol\":\"P\"}", r -> r
+        send("/api/admin/build", "{\"kind\":\"constant\",\"symbol\":\"P\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Constant"))
@@ -131,7 +132,7 @@ class ParseControllerTest {
 
     @Test
     void buildsOperation() throws Exception {
-        send("/api/build", "{\"kind\":\"operation\",\"symbol\":\"+\",\"args\":[\"P\",\"Q\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"operation\",\"symbol\":\"+\",\"args\":[\"P\",\"Q\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Operation"))
@@ -140,7 +141,7 @@ class ParseControllerTest {
 
     @Test
     void buildsRelation() throws Exception {
-        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[\"P\",\"Q\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[\"P\",\"Q\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Relation"))
@@ -149,7 +150,7 @@ class ParseControllerTest {
 
     @Test
     void buildsVariadicRelation() throws Exception {
-        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"S\",\"args\":[\"P\",\"Q\",\"X\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"relation\",\"symbol\":\"S\",\"args\":[\"P\",\"Q\",\"X\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Relation"))
@@ -158,7 +159,7 @@ class ParseControllerTest {
 
     @Test
     void buildsUnaryRelation() throws Exception {
-        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[\"P\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[\"P\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.type").value("Relation"))
@@ -167,18 +168,18 @@ class ParseControllerTest {
 
     @Test
     void rejectsRelationWithNoArgumentsWhenBuilding() throws Exception {
-        send("/api/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"relation\",\"symbol\":\"R\",\"args\":[]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value(containsString("positive integer"))));
     }
 
-    // --- /api/build errors -------------------------------------------------
+    // --- /api/admin/build errors -------------------------------------------------
 
     @Test
     void rejectsWrongArity() throws Exception {
         // + is defined as arity 2
-        send("/api/build", "{\"kind\":\"operation\",\"symbol\":\"+\",\"args\":[\"P\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"operation\",\"symbol\":\"+\",\"args\":[\"P\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value(containsString("arity"))));
@@ -186,7 +187,7 @@ class ParseControllerTest {
 
     @Test
     void rejectsUndefinedOperation() throws Exception {
-        send("/api/build", "{\"kind\":\"operation\",\"symbol\":\"F\",\"args\":[\"P\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"operation\",\"symbol\":\"F\",\"args\":[\"P\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value(containsString("not a defined operation"))));
@@ -194,7 +195,7 @@ class ParseControllerTest {
 
     @Test
     void rejectsUndefinedConstant() throws Exception {
-        send("/api/build", "{\"kind\":\"constant\",\"symbol\":\"C\"}", r -> r
+        send("/api/admin/build", "{\"kind\":\"constant\",\"symbol\":\"C\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value(containsString("not a defined constant"))));
@@ -203,7 +204,7 @@ class ParseControllerTest {
     @Test
     void rejectsArgumentOutsideSignature() throws Exception {
         // the argument C is not a defined constant
-        send("/api/build", "{\"kind\":\"operation\",\"symbol\":\"%\",\"args\":[\"C\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"operation\",\"symbol\":\"%\",\"args\":[\"C\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value(containsString("not a defined constant"))));
@@ -211,7 +212,7 @@ class ParseControllerTest {
 
     @Test
     void rejectsFormulaArgument() throws Exception {
-        send("/api/build", "{\"kind\":\"operation\",\"symbol\":\"%\",\"args\":[\"(P = Q)\"]}", r -> r
+        send("/api/admin/build", "{\"kind\":\"operation\",\"symbol\":\"%\",\"args\":[\"(P = Q)\"]}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error")
@@ -220,7 +221,7 @@ class ParseControllerTest {
 
     @Test
     void rejectsUnknownKind() throws Exception {
-        send("/api/build", "{\"kind\":\"widget\",\"symbol\":\"P\"}", r -> r
+        send("/api/admin/build", "{\"kind\":\"widget\",\"symbol\":\"P\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.error").value("unknown kind: widget")));

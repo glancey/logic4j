@@ -1,10 +1,11 @@
-package io.github.logic4j.web;
+package io.github.logic4j.web.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.logic4j.web.controller.admin.AstController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,7 +20,7 @@ class AstControllerTest {
     private MockMvc mvc;
 
     private void send(String json, ResultAssertions assertions) throws Exception {
-        assertions.apply(mvc.perform(post("/api/ast")
+        assertions.apply(mvc.perform(post("/api/admin/ast")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json)));
     }
