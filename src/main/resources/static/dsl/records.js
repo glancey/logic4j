@@ -93,10 +93,15 @@ const records = (() => {
         attribute("terms", "list")
     ]);
 
+    const operationArityAttribute = attribute("arity", "Number");
+    const operationArgumentsAttribute = attribute("arguments", ref(termList));
+
     const operation = recordType("Operation", [
         attribute("operator", "text"),
-        attribute("arity", "Number"),
-        attribute("arguments", ref(termList))
+        operationArityAttribute,
+        operationArgumentsAttribute
+    ], [
+        sizeEquals(operationArgumentsAttribute, operationArityAttribute)
     ]);
 
     // --- Formula -------------------------------------------------------------
@@ -124,13 +129,15 @@ const records = (() => {
     ]);
 
     const arityAttribute = attribute("arity", "Number");
+    const relationArgumentsAttribute = attribute("arguments", ref(termList));
 
     const relation = recordType("Relation", [
         attribute("relation", "text"),
         arityAttribute,
-        attribute("arguments", ref(termList))
+        relationArgumentsAttribute
     ], [
-        greaterThan(arityAttribute, 0)
+        greaterThan(arityAttribute, 0),
+        sizeEquals(relationArgumentsAttribute, arityAttribute)
     ]);
 
     const connectiveAttribute = attribute("connective", "text");
