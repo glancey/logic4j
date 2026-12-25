@@ -6,6 +6,54 @@ body {
     padding: 0 1rem;
     line-height: 1.5;
 }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid #d5dbe2; margin: 1rem 0 1.25rem; }
+.tab {
+    font-size: 1rem;
+    padding: 0.5rem 1.1rem;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    background: none;
+    color: #777;
+    margin-bottom: -1px;
+}
+.tab:hover { color: #333; }
+.tab[aria-selected="true"] {
+    color: #2d6cdf;
+    font-weight: 600;
+    border-color: #d5dbe2;
+    background: rgba(45,108,223,0.06);
+}
+.dsl { display: flex; gap: 1.25rem; align-items: flex-start; }
+.dsl-menu { display: flex; flex-direction: column; gap: 0.15rem; flex: 0 0 200px; }
+.dsl-link {
+    font-size: 0.95rem;
+    text-align: left;
+    padding: 0.4rem 0.6rem;
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: #2d6cdf;
+}
+.dsl-link:hover { background: rgba(45,108,223,0.08); }
+.dsl-link[aria-current="true"] {
+    background: rgba(45,108,223,0.12);
+    font-weight: 600;
+}
+.dsl-view {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid #d5dbe2;
+    border-radius: 8px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    line-height: 1.35;
+    overflow-x: auto;
+}
 .fieldsets { display: flex; flex-wrap: wrap; gap: 0.9rem; }
 .fieldsets .group { flex: 1 1 320px; margin: 0.9rem 0 0; }
 h1 { margin-bottom: 0.25rem; }

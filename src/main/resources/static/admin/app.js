@@ -1,3 +1,15 @@
+// show the panel whose tab was clicked and hide the others
+const tabs = document.querySelectorAll('.tab');
+tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+        tabs.forEach(t => {
+            const selected = t === tab;
+            t.setAttribute('aria-selected', selected);
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        });
+    });
+});
+
 // the logical symbols are a fixed set, so they live here rather than coming
 // from /api/admin/signature like the constants, operations and relations do
 const logicalSymbols = [
