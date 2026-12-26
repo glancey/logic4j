@@ -123,6 +123,8 @@ const input = document.getElementById('parseInput');
 const thinking = document.getElementById('parseThinking');
 const output = document.getElementById('parseOutput');
 const toggle = document.getElementById('parseToggle');
+const truthButton = document.getElementById('parseTruth');
+const table = document.getElementById('parseTable');
 
 // the last successfully parsed AST, and whether to show it as JSON vs a tree
 let currentAst = null;
@@ -133,10 +135,146 @@ toggle.addEventListener('click', () => {
     renderResult();
 });
 
+// evaluate the AST's truth table server-side (Validator.java, via /api/truth-table)
+truthButton.addEventListener('click', async () => {
+    if (!currentAst) return;
+    table.textContent = 'Evaluating…';
+    try {
+        // AST symbols can be any string, but the parser only accepts the signature's
+        // defined symbols — map onto those for the evaluation, then restore originals.
+        const signature = await getSignature();
+        const { clone, reverse, shortage } = adaptSymbols(currentAst, signature);
+        if (shortage) {
+            table.textContent =
+                `Can't build a truth table — the sentence uses more distinct ${shortage} `
+                + 'than the signature defines.';
+            return;
+        }
+        const restore = makeRestore(reverse);
+        const res = await fetch('/api/truth-table', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ input: astToFormula(clone) }),
+        });
+        const data = await res.json();
+        table.innerHTML = data.valid
+            ? renderTruthTable(data, restore)
+            : `No truth table — ${escapeHtml(restore(data.error))}`;
+    } catch (err) {
+        table.textContent = 'Request failed: ' + (err?.message ?? err);
+    }
+});
+
 // render the current AST in the chosen view and update the toggle label
 function renderResult() {
     output.textContent = showJson ? JSON.stringify(currentAst, null, 2) : renderAst(currentAst);
     toggle.textContent = showJson ? 'Show tree' : 'Show JSON';
+}
+
+// the formula string of an AST node, mirroring the Java symbol() renderings
+function astToFormula(n) {
+    switch (n.type) {
+        case 'Variable': return n.variable;
+        case 'Constant': return n.constant;
+        case 'Operation': return `${n.operator}(${(n.arguments ?? []).map(astToFormula).join(', ')})`;
+        case 'Relation': return `${n.relation}(${(n.arguments ?? []).map(astToFormula).join(', ')})`;
+        case 'Comparative_Formula':
+            return `(${astToFormula(n.left)} ${n.comparator} ${astToFormula(n.right)})`;
+        case 'Logical_Formula':
+            return n.right == null
+                ? `${n.connective}${astToFormula(n.left)}`
+                : `(${astToFormula(n.left)} ${n.connective} ${astToFormula(n.right)})`;
+        case 'Existential_Formula':
+            return `(${n.quantifier}${(n.variables ?? []).map(v => v.variable).join('')}${astToFormula(n.formula)})`;
+        case 'Term_List': return (n.terms ?? []).map(astToFormula).join(' ');
+        case 'Formula_List': return (n.formulas ?? []).map(astToFormula).join(' ');
+        default: return '';
+    }
+}
+
+// build the truth-table HTML from the /api/truth-table response, restoring the
+// original (multi-character) symbols in the atom and formula headings
+function renderTruthTable(data, restore) {
+    const head = data.atoms.map(a => `<th>${escapeHtml(restore(a))}</th>`).join('')
+        + `<th>${escapeHtml(restore(data.symbol))}</th>`;
+    const body = data.rows.map(row => {
+        const cells = row.values.map(v => `<td>${escapeHtml(v)}</td>`).join('');
+        return `<tr>${cells}<td class="result">${escapeHtml(row.result)}</td></tr>`;
+    }).join('');
+    return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+}
+
+// The signature of defined symbols, loaded once from the server (reflects
+// signature.yml). Variables, equality, connectives and quantifiers are always allowed.
+let signaturePromise = null;
+function getSignature() {
+    if (!signaturePromise) {
+        signaturePromise = fetch('/api/admin/signature').then(r => r.json());
+    }
+    return signaturePromise;
+}
+
+// Clone the AST, renaming each relation / constant / operation symbol to one the
+// signature defines (relations R/S/T, constants P/Q/X/Z, operations by matching
+// arity), leaving variables untouched. Validation only cares that symbols are
+// defined and distinct, so the stand-ins preserve the formula's truth structure.
+// Returns the clone, a placeholder→original map, and a `shortage` kind if the
+// signature runs out of symbols.
+function adaptSymbols(ast, signature) {
+    const relations = [...signature.relations];
+    const constants = [...signature.constants];
+    const operations = new Map();   // arity -> [symbol, ...]
+    for (const op of signature.operations) {
+        if (!operations.has(op.arity)) operations.set(op.arity, []);
+        operations.get(op.arity).push(op.symbol);
+    }
+
+    const forward = new Map();       // "kind:name" -> placeholder
+    const reverse = new Map();       // placeholder -> original name
+    let shortage = null;
+
+    function take(pool, key, name, kind) {
+        if (forward.has(key)) return forward.get(key);
+        if (!pool || pool.length === 0) { shortage ??= kind; return name; }
+        const symbol = pool.shift();
+        forward.set(key, symbol);
+        reverse.set(symbol, name);
+        return symbol;
+    }
+
+    function clone(node) {
+        if (node == null || typeof node !== 'object') return node;
+        const copy = { ...node };
+        if (node.type === 'Relation') {
+            copy.relation = take(relations, `R:${node.relation}`, node.relation, 'relations');
+        } else if (node.type === 'Constant') {
+            copy.constant = take(constants, `C:${node.constant}`, node.constant, 'constants');
+        } else if (node.type === 'Operation') {
+            copy.operator = take(operations.get(node.arity), `O${node.arity}:${node.operator}`,
+                node.operator, `arity-${node.arity} operations`);
+        }
+        for (const key of ['left', 'right', 'formula']) {
+            if (node[key] != null) copy[key] = clone(node[key]);
+        }
+        for (const key of ['arguments', 'variables', 'terms', 'formulas']) {
+            if (Array.isArray(node[key])) copy[key] = node[key].map(clone);
+        }
+        return copy;
+    }
+
+    return { clone: clone(ast), reverse, shortage };
+}
+
+// a function that swaps placeholder characters back to their original symbols
+function makeRestore(reverse) {
+    if (reverse.size === 0) return s => s;
+    const chars = [...reverse.keys()].join('').replace(/[-\]\\^]/g, '\\$&');
+    const re = new RegExp(`[${chars}]`, 'g');
+    return s => String(s).replace(re, c => reverse.get(c) ?? c);
 }
 
 form.addEventListener('submit', async (e) => {
@@ -154,6 +292,8 @@ form.addEventListener('submit', async (e) => {
     thinking.textContent = '';
     output.textContent = 'Thinking…';
     toggle.hidden = true;
+    truthButton.hidden = true;
+    table.innerHTML = '';
     try {
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             const label = attempt === 1 ? 'Thinking…' : `Re-checking… (attempt ${attempt})`;
@@ -177,6 +317,7 @@ form.addEventListener('submit', async (e) => {
                 showJson = false;
                 renderResult();
                 toggle.hidden = false;
+                truthButton.hidden = false;
                 return;
             }
             if (attempt === MAX_ATTEMPTS) break;

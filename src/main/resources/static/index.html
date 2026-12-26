@@ -31,8 +31,12 @@
         <button id="parseSubmit" type="submit">Parse</button>
     </form>
     <pre id="parseThinking" aria-live="polite"></pre>
-    <button id="parseToggle" type="button" hidden>Show JSON</button>
+    <div class="parse-actions">
+        <button id="parseToggle" type="button" hidden>Show JSON</button>
+        <button id="parseTruth" type="button" hidden>Truth table</button>
+    </div>
     <pre id="parseOutput" aria-live="polite"></pre>
+    <div id="parseTable" aria-live="polite"></div>
 </section>
 
 <section class="panel" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
