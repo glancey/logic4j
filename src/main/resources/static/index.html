@@ -29,6 +29,8 @@
         <input id="parseInput" type="text" autocomplete="off" placeholder="Enter a sentence…">
         <button id="parseSubmit" type="submit">Submit</button>
     </form>
+    <pre id="parseThinking" aria-live="polite"></pre>
+    <pre id="parseOutput" aria-live="polite"></pre>
 </section>
 
 <section class="panel" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
@@ -47,5 +49,6 @@
 <script src="admin/app.js" defer></script>
 <script src="dsl/records.js" defer></script>
 <script src="dsl/dsl.js" defer></script>
+<script src="parse/parse.js" type="module"></script>
 </body>
 </html>

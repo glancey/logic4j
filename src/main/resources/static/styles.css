@@ -54,6 +54,32 @@ body {
     line-height: 1.35;
     overflow-x: auto;
 }
+#parseThinking:empty { display: none; }
+#parseThinking {
+    margin-top: 1rem;
+    padding: 0.8rem 1rem;
+    border-left: 3px solid #d5dbe2;
+    color: #888;
+    font-style: italic;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 16rem;
+    overflow-y: auto;
+}
+#parseOutput:empty { display: none; }
+#parseOutput {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #d5dbe2;
+    border-radius: 8px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 .fieldsets { display: flex; flex-wrap: wrap; gap: 0.9rem; }
 .fieldsets .group { flex: 1 1 320px; margin: 0.9rem 0 0; }
 h1 { margin-bottom: 0.25rem; }

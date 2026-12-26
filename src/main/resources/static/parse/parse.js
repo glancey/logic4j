@@ -1,0 +1,287 @@
+// Wire the Parse tab's form to an Ollama server using the official ollama JS
+// library (browser build, loaded as an ES module from a CDN). Submitting sends
+// the input text as a chat message, validates the returned AST against the
+// record-type rules, and re-prompts the model to self-correct when it's invalid.
+import { Ollama } from 'https://esm.sh/ollama/browser';
+
+const HOST = 'http://192.168.86.144:11434';
+const MODEL = 'lfm2:24b-a2b';
+const MAX_ATTEMPTS = 3;
+const SYSTEM_PROMPT = `You parse an English sentence into an abstract-syntax tree (AST) built from the record types defined below (from records.js).
+
+Respond with ONLY the AST as JSON, no prose or code fences. Each node is an object with a "type" field naming its record type (e.g. "Existential_Formula", "Relation", "Variable") plus one field per attribute of that type, nested to represent the whole sentence. Honour the rules (allowed symbols, arity, list sizes).
+
+Use concrete types only — "Term" and "Formula" are abstract; pick a variant such as Variable, Constant, Relation, Comparative_Formula, Logical_Formula or Existential_Formula.
+
+Use the universal quantifier "∀" for "all"/"every"/"each", and the existential "∃" for "some"/"there is"/"there exists". "All A are B" means ∀x(A(x) → B(x)); an adjective or noun like "small" or "baby" is a unary Relation, not a Comparative_Formula.
+
+If the sentence cannot be parsed, do NOT guess. Instead respond with ONLY this JSON: {"type":"Clarification","suggestion":"<a rephrasing>"}. The suggestion must be a concrete example sentence in plain English that is close to what the user wrote and that you CAN parse — e.g. "All cats are animals" or "Some dogs are friendly". Do not use technical terms (never say AST, formula, quantifier, relation, predicate or record type) and do not give instructions; just give the example sentence.
+
+Example — "Every dog barks" parses to:
+{"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"x"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"dog","arity":1,"arguments":[{"type":"Variable","variable":"x"}]},"connective":"→","right":{"type":"Relation","relation":"bark","arity":1,"arguments":[{"type":"Variable","variable":"x"}]}}}
+
+Compound sentences join their parts with a Logical_Formula. Example — "Every dog barks and every cat sleeps" parses to:
+{"type":"Logical_Formula","left":{"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"x"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"dog","arity":1,"arguments":[{"type":"Variable","variable":"x"}]},"connective":"→","right":{"type":"Relation","relation":"bark","arity":1,"arguments":[{"type":"Variable","variable":"x"}]}}},"connective":"∧","right":{"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"y"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"cat","arity":1,"arguments":[{"type":"Variable","variable":"y"}]},"connective":"→","right":{"type":"Relation","relation":"sleep","arity":1,"arguments":[{"type":"Variable","variable":"y"}]}}}}
+
+The record types:`;
+
+// the concrete variants of each sealed interface
+const TERM_TYPES = ['Variable', 'Constant', 'Operation', 'Term_List'];
+const FORMULA_TYPES = ['Comparative_Formula', 'Relation', 'Logical_Formula', 'Existential_Formula', 'Formula_List'];
+
+// the sealed-interface umbrella types cannot be instantiated directly
+const ABSTRACT_TYPES = ['Term', 'Formula'];
+
+// Logical_Formula's right operand is absent only for the unary negation "~"
+const NOT = '~';
+
+const isListType = (type) => type === 'list' || type.startsWith('list of ');
+const listElementType = (type) => type.startsWith('list of ') ? type.slice('list of '.length) : null;
+
+// does a node of `actual` type satisfy an attribute declared as `expected`?
+function kindMatches(expected, actual) {
+    if (expected === 'Term') return TERM_TYPES.includes(actual);
+    if (expected === 'Formula') return FORMULA_TYPES.includes(actual);
+    return expected === actual;
+}
+
+// the concrete variant names acceptable for an expected/abstract kind
+function concreteVariants(kind) {
+    if (kind === 'Term') return TERM_TYPES.join(', ');
+    if (kind === 'Formula') return FORMULA_TYPES.join(', ');
+    return kind;
+}
+
+const ollama = new Ollama({ host: HOST });
+
+const form = document.getElementById('parseForm');
+const input = document.getElementById('parseInput');
+const thinking = document.getElementById('parseThinking');
+const output = document.getElementById('parseOutput');
+
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const content = input.value.trim();
+    if (!content) return;
+
+    // inline the serialized record-type definitions so the model parses against them
+    const system = SYSTEM_PROMPT + '\n\n'
+        + JSON.stringify(globalThis.records, null, 2);
+    const messages = [
+        { role: 'system', content: system },
+        { role: 'user', content },
+    ];
+
+    thinking.textContent = '';
+    output.textContent = 'Thinking…';
+    try {
+        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            const label = attempt === 1 ? 'Thinking…' : `Re-checking… (attempt ${attempt})`;
+            const answer = await streamChat(messages, label);
+            messages.push({ role: 'assistant', content: answer });
+
+            let ast;
+            try {
+                ast = parseAst(answer);
+            } catch (parseErr) {
+                if (attempt === MAX_ATTEMPTS) break;
+                messages.push(correction([parseErr.message]));
+                continue;
+            }
+
+            // the model may decide the sentence can't be parsed and ask to rephrase
+            if (ast.type === 'Clarification') {
+                showClarification(ast);
+                return;
+            }
+
+            const errors = validateAst(ast);
+            if (errors.length === 0) {
+                output.textContent = JSON.stringify(ast, null, 2);
+                return;
+            }
+            if (attempt === MAX_ATTEMPTS) break;
+            messages.push(correction(errors));
+        }
+
+        // couldn't produce a valid parse — ask the model how to rephrase
+        showClarification(await requestClarification(messages));
+    } catch (err) {
+        thinking.textContent = '';
+        output.textContent = 'Request failed: ' + (err?.message ?? err);
+    }
+});
+
+// Ask the model, after failed attempts, for a plain-English rephrasing suggestion.
+async function requestClarification(messages) {
+    messages.push({
+        role: 'user',
+        content: 'You could not parse that. Reply with ONLY this JSON: '
+            + '{"type":"Clarification","suggestion":"<a concrete example sentence in plain '
+            + 'English, close to what I wrote, that you can parse>"}. '
+            + 'No technical terms, just the example sentence.',
+    });
+    const answer = await streamChat(messages, 'Thinking…');
+    try {
+        const ast = parseAst(answer);
+        if (ast.type === 'Clarification') return ast;
+    } catch { /* fall through to a generic clarification */ }
+    return { suggestion: '' };
+}
+
+// Render a plain-English rephrasing suggestion to the user instead of an AST.
+function showClarification({ suggestion }) {
+    thinking.textContent = '';
+    let text = "I couldn't quite understand that sentence.\n\nTry rephrasing it — for example:\n";
+    text += suggestion || 'All cats are animals';
+    text += '\n\nThen submit again.';
+    output.textContent = text;
+}
+
+// Stream one chat turn, showing reasoning and answer live; returns the answer text.
+async function streamChat(messages, label) {
+    const stream = await ollama.chat({ model: MODEL, messages, stream: true });
+    let reasoning = '';
+    let answer = '';
+    thinking.textContent = '';
+    output.textContent = label;
+    for await (const part of stream) {
+        reasoning += part.message?.thinking ?? '';
+        answer += part.message?.content ?? '';
+        thinking.textContent = reasoning;
+        output.textContent = answer || label;
+    }
+    return answer;
+}
+
+// a user turn that reports the validation errors and asks for a corrected AST
+function correction(errors) {
+    return {
+        role: 'user',
+        content: 'The AST you returned is invalid:\n'
+            + errors.map(x => `- ${x}`).join('\n')
+            + '\nReturn only the corrected AST as JSON.',
+    };
+}
+
+// Parse the model's reply into an object, tolerating code fences / surrounding
+// prose and a stray trailing brace (the balanced object is what we keep).
+function parseAst(text) {
+    const cleaned = text.trim()
+        .replace(/^```(?:json)?/i, '')
+        .replace(/```$/, '')
+        .trim();
+    for (const candidate of [cleaned, extractBalanced(cleaned)]) {
+        if (!candidate) continue;
+        try {
+            return JSON.parse(candidate);
+        } catch { /* try the next candidate */ }
+    }
+    throw new Error('the response was not valid JSON');
+}
+
+// the balanced {...} object starting at the first "{", ignoring anything after
+// its matching close (e.g. a stray extra "}"); null if none is balanced
+function extractBalanced(text) {
+    const start = text.indexOf('{');
+    if (start < 0) return null;
+    let depth = 0, inString = false, escaped = false;
+    for (let i = start; i < text.length; i++) {
+        const c = text[i];
+        if (inString) {
+            if (escaped) escaped = false;
+            else if (c === '\\') escaped = true;
+            else if (c === '"') inString = false;
+        } else if (c === '"') {
+            inString = true;
+        } else if (c === '{') {
+            depth++;
+        } else if (c === '}' && --depth === 0) {
+            return text.slice(start, i + 1);
+        }
+    }
+    return null;
+}
+
+// Validate an AST against the record-type rules declared in records.js.
+// Returns a list of human-readable error messages (empty when valid).
+function validateAst(ast) {
+    const byName = {};
+    for (const rec of Object.values(globalThis.records)) {
+        byName[rec.settings.name] = rec;
+    }
+    const errors = [];
+    validateNode(ast, 'root', byName, errors, 'Formula');
+    return errors;
+}
+
+// Validate a node against its record type, where `expected` is the attribute
+// kind (a type name, "Term" or "Formula") the parent declared for it.
+function validateNode(node, path, byName, errors, expected) {
+    if (node === null || typeof node !== 'object' || Array.isArray(node)) {
+        errors.push(`${path}: expected a node object`);
+        return;
+    }
+    if (ABSTRACT_TYPES.includes(node.type)) {
+        errors.push(`${path}: "${node.type}" is abstract — use one of ${concreteVariants(expected ?? node.type)}`);
+        return;
+    }
+    const rec = byName[node.type];
+    if (!rec) {
+        errors.push(`${path}: unknown type "${node.type}"`);
+        return;
+    }
+    if (expected && !kindMatches(expected, node.type)) {
+        errors.push(`${path}: expected a ${expected} (one of ${concreteVariants(expected)}), got "${node.type}"`);
+    }
+
+    for (const item of rec.settings.attributes) {
+        if (item.concept === 'Rule') {
+            applyRule(item.settings, node, path, errors);
+            continue;
+        }
+        const { name, type } = item.settings;
+        // Logical_Formula's right is absent only for the unary "~"
+        if (node[name] === undefined) {
+            const optional = node.type === 'Logical_Formula' && name === 'right' && node.connective === NOT;
+            if (!optional) errors.push(`${path}.${name}: missing`);
+            continue;
+        }
+        if (type === 'text') {
+            if (typeof node[name] !== 'string' || node[name].length === 0) {
+                errors.push(`${path}.${name}: must be a non-empty string`);
+            }
+        } else if (type === 'Number') {
+            if (typeof node[name] !== 'number') errors.push(`${path}.${name}: must be a number`);
+        } else if (isListType(type)) {
+            const list = node[name];
+            if (!Array.isArray(list)) {
+                errors.push(`${path}.${name}: expected a list`);
+                continue;
+            }
+            const element = listElementType(type);
+            list.forEach((child, i) => validateNode(child, `${path}.${name}[${i}]`, byName, errors, element));
+        } else {
+            // a child node of a given type/kind
+            validateNode(node[name], `${path}.${name}`, byName, errors, type);
+        }
+    }
+}
+
+function applyRule(s, node, path, errors) {
+    if (s.constraint === 'one of') {
+        if (!s.values.includes(node[s.attribute])) {
+            errors.push(`${path}.${s.attribute}: "${node[s.attribute]}" is not one of ${s.values.join(' ')}`);
+        }
+    } else if (s.constraint === 'greater than') {
+        if (!(typeof node[s.attribute] === 'number' && node[s.attribute] > s.value)) {
+            errors.push(`${path}.${s.attribute}: must be a number greater than ${s.value}`);
+        }
+    } else if (s.constraint === 'size equals') {
+        const list = node[s.list];
+        if (!Array.isArray(list) || list.length !== node[s.count]) {
+            errors.push(`${path}.${s.list}: must contain ${s.count} (${node[s.count]}) item(s)`);
+        }
+    }
+    // "format" is descriptive only
+}

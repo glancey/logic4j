@@ -1,13 +1,16 @@
 // The record types below describe the logic4j constructs (see the Java types in
 // io.github.logic4j.constructs). Loaded as a browser script by index.html; it
-// defines `records` for dsl.js to render.
+// defines `records` for dsl.js to render and parse.js to parse against.
+//
+// A Record Type's settings is just { name, attributes }. The attributes list
+// holds plain data attributes AND rules — a rule is simply another attribute
+// that constrains the record. Attribute types are strings; a type naming
+// another record type (e.g. "Term", "list of Formula") denotes a child node.
 const records = (() => {
 
-    // --- DSL builders --------------------------------------------------------
-
-    const recordType = (name, attributes, rules) => ({
+    const recordType = (name, attributes) => ({
         concept: "Record Type",
-        settings: rules ? { name, attributes, rules } : { name, attributes }
+        settings: { name, attributes }
     });
 
     const attribute = (name, type) => ({
@@ -15,63 +18,48 @@ const records = (() => {
         settings: { name, type }
     });
 
-    // an attribute whose type is another record (an AST reference, cf. common/ast.js)
-    const ref = (record) => ({ ref: record });
+    // rules — each is just another attribute (concept "Rule") in the list,
+    // referring to the constrained attribute(s) by name
 
-    // a rule constraining an attribute's value to a fixed set
-    const oneOf = (attr, values) => ({
+    const oneOf = (attribute, values) => ({
         concept: "Rule",
         settings: {
-            name: `${attr.settings.name} must be one of the allowed symbols`,
+            name: `${attribute} is one of ${values.join(" ")}`,
             constraint: "one of",
-            attribute: ref(attr),
+            attribute,
             values
         }
     });
 
-    // a rule constraining a numeric attribute to be greater than a value
-    const greaterThan = (attr, value) => ({
+    const greaterThan = (attribute, value) => ({
         concept: "Rule",
         settings: {
-            name: `${attr.settings.name} must be greater than ${value}`,
+            name: `${attribute} is greater than ${value}`,
             constraint: "greater than",
-            attribute: ref(attr),
+            attribute,
             value
         }
     });
 
-    // a rule requiring a list attribute to hold exactly a count attribute's many items
-    const sizeEquals = (listAttr, countAttr) => ({
+    const sizeEquals = (list, count) => ({
         concept: "Rule",
         settings: {
-            name: `${listAttr.settings.name} must contain ${countAttr.settings.name} item(s)`,
+            name: `${list} contains ${count} item(s)`,
             constraint: "size equals",
-            attribute: ref(listAttr),
-            count: ref(countAttr)
+            list,
+            count
         }
     });
 
-    // a rule describing how a record renders
     const format = (name, template) => ({
         concept: "Rule",
-        settings: {
-            name,
-            constraint: "format",
-            template
-        }
+        settings: { name, constraint: "format", template }
     });
 
-    // the logical connectives, mirroring io.github.logic4j.primitives.Logical_Symbol
-    // (AND ∧, OR ∨, IF →, IFF ↔, NOT ~) — the set Logical_Formula allows
-    const connectives = ["∧", "∨", "→", "↔", "~"];
-
-    // the quantifier symbols, mirroring io.github.logic4j.primitives.Logical_Symbol
-    // (FOR_EACH ∀, EXISTS ∃) — the set Existential_Formula allows
-    const quantifiers = ["∀", "∃"];
-
-    // the comparative symbols Comparative_Formula allows; "=" mirrors
-    // io.github.logic4j.primitives.Logical_Symbol (EQUALS), the rest extend it
-    const comparatives = ["=", "<", ">"];
+    // symbol sets, mirroring io.github.logic4j.primitives.Logical_Symbol
+    const connectives = ["∧", "∨", "→", "↔", "~"];  // AND OR IF IFF NOT
+    const quantifiers = ["∀", "∃"];                  // FOR_EACH EXISTS
+    const comparatives = ["=", "<", ">"];            // EQUALS and extensions
 
     // --- Term ----------------------------------------------------------------
     // Term is a sealed interface; its only member is symbol(). The concrete
@@ -90,18 +78,15 @@ const records = (() => {
     ]);
 
     const termList = recordType("Term_List", [
-        attribute("terms", "list")
+        attribute("terms", "list of Term")
     ]);
-
-    const operationArityAttribute = attribute("arity", "Number");
-    const operationArgumentsAttribute = attribute("arguments", ref(termList));
 
     const operation = recordType("Operation", [
         attribute("operator", "text"),
-        operationArityAttribute,
-        operationArgumentsAttribute
-    ], [
-        sizeEquals(operationArgumentsAttribute, operationArityAttribute)
+        attribute("arity", "Number"),
+        attribute("arguments", "list of Term"),
+        greaterThan("arity", 0),
+        sizeEquals("arguments", "arity")
     ]);
 
     // --- Formula -------------------------------------------------------------
@@ -113,64 +98,43 @@ const records = (() => {
         attribute("symbol", "text")
     ]);
 
-    const comparatorAttribute = attribute("comparator", "text");
-
     const comparative = recordType("Comparative_Formula", [
-        attribute("left", ref(term)),
-        comparatorAttribute,
-        attribute("right", ref(term))
-    ], [
-        oneOf(comparatorAttribute, comparatives),
-        format(
-            "rendered as two term names separated by one comparative symbol, "
-                + "surrounded by parentheses",
-            "({left} {comparator} {right})"
-        )
+        attribute("left", "Term"),
+        attribute("comparator", "text"),
+        attribute("right", "Term"),
+        oneOf("comparator", comparatives),
+        format("two term names separated by one comparative symbol in parentheses",
+            "({left} {comparator} {right})")
     ]);
-
-    const arityAttribute = attribute("arity", "Number");
-    const relationArgumentsAttribute = attribute("arguments", ref(termList));
 
     const relation = recordType("Relation", [
         attribute("relation", "text"),
-        arityAttribute,
-        relationArgumentsAttribute
-    ], [
-        greaterThan(arityAttribute, 0),
-        sizeEquals(relationArgumentsAttribute, arityAttribute)
+        attribute("arity", "Number"),
+        attribute("arguments", "list of Term"),
+        greaterThan("arity", 0),
+        sizeEquals("arguments", "arity")
     ]);
-
-    const connectiveAttribute = attribute("connective", "text");
 
     const logical = recordType("Logical_Formula", [
-        attribute("left", ref(formula)),
-        connectiveAttribute,
-        attribute("right", ref(formula))
-    ], [
-        oneOf(connectiveAttribute, connectives)
+        attribute("left", "Formula"),
+        attribute("connective", "text"),
+        attribute("right", "Formula"),
+        oneOf("connective", connectives)
     ]);
 
-    const quantifierAttribute = attribute("quantifier", "text");
-    const existentialArityAttribute = attribute("arity", "Number");
-    const variablesAttribute = attribute("variables", "list");
-
     const existential = recordType("Existential_Formula", [
-        quantifierAttribute,
-        existentialArityAttribute,
-        variablesAttribute,
-        attribute("formula", ref(formula))
-    ], [
-        oneOf(quantifierAttribute, quantifiers),
-        sizeEquals(variablesAttribute, existentialArityAttribute),
-        format(
-            "rendered as the quantifier, the record-type name, then the "
-                + "comma-separated variables in parentheses",
-            "{quantifier}{name}({variables})"
-        )
+        attribute("quantifier", "text"),
+        attribute("arity", "Number"),
+        attribute("variables", "list of Variable"),
+        attribute("formula", "Formula"),
+        oneOf("quantifier", quantifiers),
+        sizeEquals("variables", "arity"),
+        format("the quantifier, the record-type name, then the comma-separated variables in parentheses",
+            "{quantifier}{name}({variables})")
     ]);
 
     const formulaList = recordType("Formula_List", [
-        attribute("formulas", "list")
+        attribute("formulas", "list of Formula")
     ]);
 
     return {
@@ -178,3 +142,6 @@ const records = (() => {
         formula, comparative, relation, logical, existential, formulaList
     };
 })();
+
+// also expose it on the global object so ES modules (e.g. parse/parse.js) can read it
+globalThis.records = records;
