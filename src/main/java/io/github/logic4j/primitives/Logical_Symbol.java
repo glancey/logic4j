@@ -20,12 +20,14 @@ public record Logical_Symbol(char symbol) implements Primitive {
     public static final char FOR_EACH = '∀';
     public static final char EXISTS = '∃';
     public static final char EQUALS = '=';
+    public static final char LESS_THAN = '<';
+    public static final char GREATER_THAN = '>';
     public static final char LEFT = '(';
     public static final char RIGHT = ')';
 
     private static final String SYMBOLS = ""
             + AND + OR + IF + IFF + NOT
-            + FOR_EACH + EXISTS + EQUALS + LEFT + RIGHT;
+            + FOR_EACH + EXISTS + EQUALS + LESS_THAN + GREATER_THAN + LEFT + RIGHT;
 
     public Logical_Symbol {
         if (SYMBOLS.indexOf(symbol) < 0) {
@@ -80,6 +82,16 @@ public record Logical_Symbol(char symbol) implements Primitive {
     /** @return the equality symbol {@code =}. */
     public static Logical_Symbol eq() {
         return new Logical_Symbol(EQUALS);
+    }
+
+    /** @return the less-than symbol {@code <}. */
+    public static Logical_Symbol lessThan() {
+        return new Logical_Symbol(LESS_THAN);
+    }
+
+    /** @return the greater-than symbol {@code >}. */
+    public static Logical_Symbol greaterThan() {
+        return new Logical_Symbol(GREATER_THAN);
     }
 
     /** @return the left parenthesis {@code (}. */

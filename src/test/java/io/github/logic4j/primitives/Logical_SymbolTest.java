@@ -14,7 +14,8 @@ class Logical_SymbolTest {
         char[] symbols = {
             Logical_Symbol.AND, Logical_Symbol.OR, Logical_Symbol.IF, Logical_Symbol.IFF,
             Logical_Symbol.NOT, Logical_Symbol.FOR_EACH, Logical_Symbol.EXISTS,
-            Logical_Symbol.EQUALS, Logical_Symbol.LEFT, Logical_Symbol.RIGHT
+            Logical_Symbol.EQUALS, Logical_Symbol.LESS_THAN, Logical_Symbol.GREATER_THAN,
+            Logical_Symbol.LEFT, Logical_Symbol.RIGHT
         };
         for (char c : symbols) {
             assertEquals(c, new Logical_Symbol(c).symbol());
@@ -37,6 +38,8 @@ class Logical_SymbolTest {
         assertEquals(Logical_Symbol.FOR_EACH, Logical_Symbol.forEach().symbol());
         assertEquals(Logical_Symbol.EXISTS, Logical_Symbol.exists().symbol());
         assertEquals(Logical_Symbol.EQUALS, Logical_Symbol.eq().symbol());
+        assertEquals(Logical_Symbol.LESS_THAN, Logical_Symbol.lessThan().symbol());
+        assertEquals(Logical_Symbol.GREATER_THAN, Logical_Symbol.greaterThan().symbol());
         assertEquals(Logical_Symbol.LEFT, Logical_Symbol.left().symbol());
         assertEquals(Logical_Symbol.RIGHT, Logical_Symbol.right().symbol());
     }

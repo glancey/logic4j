@@ -74,6 +74,41 @@ mvn generate-sources   # or any later phase, e.g. mvn test
 
 The `.g4` grammars are the source of truth; the generated Java is not committed.
 
+## Abstract-syntax tree
+
+A parsed `Term`/`Formula` can be rendered as an indented tree with
+`io.github.logic4j.constructs.Ast`:
+
+```java
+Object node = ConstructParser.parse("(p(C) ∧ q(D))");
+System.out.println(Ast.render(node));
+// Logical_Formula ∧
+// ├─ Relation p
+// │  └─ Constant C
+// └─ Relation q
+//    └─ Constant D
+```
+
+It is exposed three ways:
+
+- **Library** — `Ast.render(node)` on any `Term` or `Formula`.
+- **Command line** — `io.github.logic4j.parse.AstTool` parses its argument (over the
+  app's signature) and prints the tree. It needs the dependencies on the classpath:
+
+  ```bash
+  mvn -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
+  java -cp "target/classes:$(cat cp.txt)" \
+    io.github.logic4j.parse.AstTool "(R(P, Q) ∧ (∃x(x = P)))"
+  ```
+
+- **Web** — the **AST** button in the web app, and the JSON endpoint:
+
+  ```bash
+  curl -s localhost:8080/api/ast -H 'Content-Type: application/json' \
+    -d '{"input":"(P = Q)"}'
+  # {"valid":true,"symbol":"(P = Q)","tree":"Comparative_Formula =\n├─ Constant P\n└─ Constant Q","error":null}
+  ```
+
 ## Requirements
 
 - Java 27+

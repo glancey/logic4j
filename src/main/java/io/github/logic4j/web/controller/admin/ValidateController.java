@@ -1,4 +1,4 @@
-package io.github.logic4j.web;
+package io.github.logic4j.web.controller.admin;
 
 import io.github.logic4j.constructs.Formula;
 import io.github.logic4j.parse.Parse;
