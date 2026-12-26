@@ -122,6 +122,22 @@ const form = document.getElementById('parseForm');
 const input = document.getElementById('parseInput');
 const thinking = document.getElementById('parseThinking');
 const output = document.getElementById('parseOutput');
+const toggle = document.getElementById('parseToggle');
+
+// the last successfully parsed AST, and whether to show it as JSON vs a tree
+let currentAst = null;
+let showJson = false;
+
+toggle.addEventListener('click', () => {
+    showJson = !showJson;
+    renderResult();
+});
+
+// render the current AST in the chosen view and update the toggle label
+function renderResult() {
+    output.textContent = showJson ? JSON.stringify(currentAst, null, 2) : renderAst(currentAst);
+    toggle.textContent = showJson ? 'Show tree' : 'Show JSON';
+}
 
 form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -137,6 +153,7 @@ form.addEventListener('submit', async (e) => {
 
     thinking.textContent = '';
     output.textContent = 'Thinking…';
+    toggle.hidden = true;
     try {
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             const label = attempt === 1 ? 'Thinking…' : `Re-checking… (attempt ${attempt})`;
@@ -156,7 +173,10 @@ form.addEventListener('submit', async (e) => {
 
             const errors = validateAst(ast);
             if (errors.length === 0) {
-                output.textContent = JSON.stringify(ast, null, 2);
+                currentAst = ast;
+                showJson = false;
+                renderResult();
+                toggle.hidden = false;
                 return;
             }
             if (attempt === MAX_ATTEMPTS) break;
@@ -167,8 +187,16 @@ form.addEventListener('submit', async (e) => {
     } catch (err) {
         thinking.textContent = '';
         output.textContent = 'Request failed: ' + (err?.message ?? err);
+    } finally {
+        // free the model from memory now the parse is done (best-effort)
+        unloadModel();
     }
 });
+
+// Ask Ollama to unload the model from memory immediately (keep_alive: 0).
+function unloadModel() {
+    ollama.generate({ model: MODEL, keep_alive: 0 }).catch(() => { /* best-effort */ });
+}
 
 // Ask the model, after failed attempts, for a plain-English rephrasing suggestion.
 async function requestClarification(messages) {
@@ -343,4 +371,56 @@ function applyRule(s, node, path, errors) {
         }
     }
     // "format" is descriptive only
+}
+
+// Render an AST node as an indented tree, mirroring io.github.logic4j.constructs.Ast:
+//   Logical_Formula ∧
+//   ├─ Relation p
+//   │  └─ Variable x
+//   └─ Relation q
+//      └─ Variable x
+function renderAst(node) {
+    return astLabel(node) + renderAstChildren(astChildren(node), '');
+}
+
+function renderAstChildren(children, prefix) {
+    let out = '';
+    children.forEach((child, i) => {
+        const last = i === children.length - 1;
+        out += '\n' + prefix + (last ? '└─ ' : '├─ ') + astLabel(child);
+        out += renderAstChildren(astChildren(child), prefix + (last ? '   ' : '│  '));
+    });
+    return out;
+}
+
+function astLabel(node) {
+    switch (node?.type) {
+        case 'Variable': return 'Variable ' + node.variable;
+        case 'Constant': return 'Constant ' + node.constant;
+        case 'Operation': return 'Operation ' + node.operator;
+        case 'Relation': return 'Relation ' + node.relation;
+        case 'Comparative_Formula': return 'Comparative_Formula ' + node.comparator;
+        case 'Logical_Formula': return 'Logical_Formula ' + node.connective;
+        case 'Existential_Formula':
+            return 'Existential_Formula ' + node.quantifier
+                + (node.variables ?? []).map(v => v.variable).join(', ');
+        case 'Term_List': return 'Term_List';
+        case 'Formula_List': return 'Formula_List';
+        default: return String(node?.type ?? node);
+    }
+}
+
+function astChildren(node) {
+    let children;
+    switch (node?.type) {
+        case 'Operation':
+        case 'Relation': children = node.arguments; break;
+        case 'Comparative_Formula': children = [node.left, node.right]; break;
+        case 'Logical_Formula': children = [node.left, node.right]; break;
+        case 'Existential_Formula': children = [node.formula]; break;
+        case 'Term_List': children = node.terms; break;
+        case 'Formula_List': children = node.formulas; break;
+        default: children = [];
+    }
+    return (children ?? []).filter(c => c != null);
 }

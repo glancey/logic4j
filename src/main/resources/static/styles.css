@@ -123,7 +123,7 @@ form { display: flex; gap: 0.5rem; margin-top: 1rem; }
     border: 1px solid #bbb;
     border-radius: 6px;
 }
-#submit, #parseSubmit, #tautology, #truthTable, #ast {
+#submit, #parseSubmit, #parseToggle, #tautology, #truthTable, #ast {
     font-size: 1.05rem;
     padding: 0.6rem 1.1rem;
     cursor: pointer;
@@ -134,8 +134,9 @@ form { display: flex; gap: 0.5rem; margin-top: 1rem; }
     white-space: nowrap;
 }
 #submit:hover, #parseSubmit:hover { background: #265fc4; }
-#tautology, #truthTable, #ast { background: #5a6b85; }
-#tautology:hover, #truthTable:hover, #ast:hover { background: #4b5a71; }
+#parseToggle, #tautology, #truthTable, #ast { background: #5a6b85; }
+#parseToggle:hover, #tautology:hover, #truthTable:hover, #ast:hover { background: #4b5a71; }
+#parseToggle { font-size: 0.9rem; padding: 0.35rem 0.8rem; margin-top: 0.8rem; }
 #tautology:disabled, #truthTable:disabled {
     background: #c2c8d0; color: #eef; cursor: not-allowed;
 }
