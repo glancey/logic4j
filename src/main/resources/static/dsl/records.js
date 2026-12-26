@@ -18,11 +18,12 @@ const records = (() => {
         settings: { name, type }
     });
 
-    // rules — each is just another attribute (concept "Rule") in the list,
-    // referring to the constrained attribute(s) by name
+    // rules — each is just another Data Attribute in the list, carrying a
+    // "constraint" (instead of a "type") and referring to the constrained
+    // attribute(s) by name
 
     const oneOf = (attribute, values) => ({
-        concept: "Rule",
+        concept: "Data Attribute",
         settings: {
             name: `${attribute} is one of ${values.join(" ")}`,
             constraint: "one of",
@@ -32,7 +33,7 @@ const records = (() => {
     });
 
     const greaterThan = (attribute, value) => ({
-        concept: "Rule",
+        concept: "Data Attribute",
         settings: {
             name: `${attribute} is greater than ${value}`,
             constraint: "greater than",
@@ -42,7 +43,7 @@ const records = (() => {
     });
 
     const sizeEquals = (list, count) => ({
-        concept: "Rule",
+        concept: "Data Attribute",
         settings: {
             name: `${list} contains ${count} item(s)`,
             constraint: "size equals",
@@ -52,7 +53,7 @@ const records = (() => {
     });
 
     const format = (name, template) => ({
-        concept: "Rule",
+        concept: "Data Attribute",
         settings: { name, constraint: "format", template }
     });
 

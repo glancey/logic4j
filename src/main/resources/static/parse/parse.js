@@ -5,7 +5,7 @@
 import { Ollama } from 'https://esm.sh/ollama/browser';
 
 const HOST = 'http://192.168.86.144:11434';
-const MODEL = 'lfm2:24b-a2b';
+const MODEL = 'gemma4:12b';
 const MAX_ATTEMPTS = 3;
 const SYSTEM_PROMPT = `You parse an English sentence into an abstract-syntax tree (AST) built from the record types defined below (from records.js).
 
@@ -54,6 +54,70 @@ function concreteVariants(kind) {
 
 const ollama = new Ollama({ host: HOST });
 
+// Rewrite a compound sentence so the model sees both the grouping and the
+// connectives explicitly, e.g. "A and if B then C" -> "(A) ∧ ((B) → (C))". Each
+// connective word becomes its logical symbol and every clause is parenthesised,
+// with the nesting kept balanced. Longer phrases first so "if and only if" wins
+// over "and"; \b word boundaries avoid matching inside other words.
+const CONNECTIVE_WORDS = [
+    [/\bif,? and only if\b/gi, '↔'],
+    [/\biff\b/gi, '↔'],
+    [/\bimplies\b/gi, '→'],
+    [/\bbut\b/gi, '∧'],
+    [/\band\b/gi, '∧'],
+    [/\bor\b/gi, '∨'],
+];
+
+// "if X then Y" is the implication X → Y, bracketed so it stays a single clause
+const IF_THEN = /\bif\b\s+(.+?)\s+\bthen\b\s+(.+)/i;
+
+// the binary connective symbols that join two clauses
+const BINARY = new Set(['∧', '∨', '→', '↔']);
+
+function groupClauses(text) {
+    let s = text.replace(IF_THEN, (_, x, y) => `(${x.trim()} → ${y.trim()})`);
+    for (const [pattern, symbol] of CONNECTIVE_WORDS) s = s.replace(pattern, symbol);
+    return parenthesize(s).replace(/\s+/g, ' ').trim();
+}
+
+// Parenthesise every clause joined by a top-level connective, recursing into
+// clauses that are already bracketed. Atomic text is returned unchanged.
+function parenthesize(s) {
+    s = s.trim();
+    while (isWrapped(s)) s = s.slice(1, -1).trim();
+    const parts = splitTopLevel(s);
+    if (parts.length === 1) return s;
+    return parts
+        .map((part, i) => (i % 2 === 0 ? `(${parenthesize(part)})` : part))
+        .join(' ');
+}
+
+// Split at top-level (unbracketed) connective symbols, returning an alternating
+// list of clause, symbol, clause, … (a single-element list when there are none).
+function splitTopLevel(s) {
+    const parts = [];
+    let depth = 0, current = '';
+    for (const ch of s) {
+        if (ch === '(') { depth++; current += ch; }
+        else if (ch === ')') { depth--; current += ch; }
+        else if (depth === 0 && BINARY.has(ch)) { parts.push(current, ch); current = ''; }
+        else current += ch;
+    }
+    parts.push(current);
+    return parts;
+}
+
+// is the whole string a single bracketed group, e.g. "(a ∧ (b))"?
+function isWrapped(s) {
+    if (!s.startsWith('(') || !s.endsWith(')')) return false;
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+        if (s[i] === '(') depth++;
+        else if (s[i] === ')' && --depth === 0) return i === s.length - 1;
+    }
+    return false;
+}
+
 const form = document.getElementById('parseForm');
 const input = document.getElementById('parseInput');
 const thinking = document.getElementById('parseThinking');
@@ -61,12 +125,11 @@ const output = document.getElementById('parseOutput');
 
 form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const content = input.value.trim();
-    if (!content) return;
+    const raw = input.value.trim();
+    if (!raw) return;
+    const content = groupClauses(raw);
 
-    // inline the serialized record-type definitions so the model parses against them
-    const system = SYSTEM_PROMPT + '\n\n'
-        + JSON.stringify(globalThis.records, null, 2);
+    const system = SYSTEM_PROMPT + '\n\n' + JSON.stringify(globalThis.records, null, 2);
     const messages = [
         { role: 'system', content: system },
         { role: 'user', content },
@@ -88,12 +151,8 @@ form.addEventListener('submit', async (e) => {
                 messages.push(correction([parseErr.message]));
                 continue;
             }
-
             // the model may decide the sentence can't be parsed and ask to rephrase
-            if (ast.type === 'Clarification') {
-                showClarification(ast);
-                return;
-            }
+            if (ast.type === 'Clarification') { showClarification(ast); return; }
 
             const errors = validateAst(ast);
             if (errors.length === 0) {
@@ -103,7 +162,6 @@ form.addEventListener('submit', async (e) => {
             if (attempt === MAX_ATTEMPTS) break;
             messages.push(correction(errors));
         }
-
         // couldn't produce a valid parse — ask the model how to rephrase
         showClarification(await requestClarification(messages));
     } catch (err) {
@@ -134,7 +192,7 @@ function showClarification({ suggestion }) {
     thinking.textContent = '';
     let text = "I couldn't quite understand that sentence.\n\nTry rephrasing it — for example:\n";
     text += suggestion || 'All cats are animals';
-    text += '\n\nThen submit again.';
+    text += '\n\nThen parse again.';
     output.textContent = text;
 }
 
@@ -236,7 +294,8 @@ function validateNode(node, path, byName, errors, expected) {
     }
 
     for (const item of rec.settings.attributes) {
-        if (item.concept === 'Rule') {
+        // a rule is an attribute carrying a constraint rather than a type
+        if (item.settings.constraint) {
             applyRule(item.settings, node, path, errors);
             continue;
         }
