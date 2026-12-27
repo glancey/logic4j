@@ -6,7 +6,7 @@ import { Ollama } from 'https://esm.sh/ollama/browser';
 
 const HOST = 'http://192.168.86.144:11434';
 const MODEL = 'gemma4:12b';
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 2;
 const SYSTEM_PROMPT = `You parse an English sentence into an abstract-syntax tree (AST) built from the record types defined below (from records.js).
 
 Respond with ONLY the AST as JSON, no prose or code fences. Each node is an object with a "type" field naming its record type (e.g. "Existential_Formula", "Relation", "Variable") plus one field per attribute of that type, nested to represent the whole sentence. Honour the rules (allowed symbols, arity, list sizes).
@@ -15,13 +15,27 @@ Use concrete types only — "Term" and "Formula" are abstract; pick a variant su
 
 Use the universal quantifier "∀" for "all"/"every"/"each", and the existential "∃" for "some"/"there is"/"there exists". "All A are B" means ∀x(A(x) → B(x)); an adjective or noun like "small" or "baby" is a unary Relation, not a Comparative_Formula.
 
-If the sentence cannot be parsed, do NOT guess. Instead respond with ONLY this JSON: {"type":"Clarification","suggestion":"<a rephrasing>"}. The suggestion must be a concrete example sentence in plain English that is close to what the user wrote and that you CAN parse — e.g. "All cats are animals" or "Some dogs are friendly". Do not use technical terms (never say AST, formula, quantifier, relation, predicate or record type) and do not give instructions; just give the example sentence.
+Pair quantifiers and connectives correctly: "∀" goes with "→" (∀x(A(x) → B(x))), and "∃" goes with "∧" (∃x(A(x) ∧ B(x))). NEVER put "∃" directly over "→": ∃x(A → B) is logically degenerate and always wrong. A sentence about ONE specific named individual (Tom, Mary, Jerry) is NOT quantified at all — use the name as a Constant and join clauses with the stated connective, e.g. "Tom is a baby and Tom is small" is baby(Tom) ∧ small(Tom), never ∃x or ∀x.
+
+FIRST, before you build anything, check that the sentence is complete and unambiguous enough to parse. If it is NOT, do NOT attempt an AST and do NOT guess — ask the user right away. A sentence is not ready to parse when, for example:
+- it uses a comparative word — "better", "worse", "taller", "older", "more", "less" — with no "than ___" saying what it is compared to ("Tom is better" → better than what?). But an ordinary adjective like "small", "red", "happy" or a noun like "baby" is NOT a comparison — it is a complete unary property, so parse it; do NOT ask;
+- it uses a pronoun with no clear subject — "He is tall", "It is red";
+- it has no clear subject or predicate, or mixes ideas you cannot pin down;
+- it contains a word you cannot interpret as a thing, a property, or a relationship.
+
+In any of these cases respond with ONLY this JSON: {"type":"Clarification","question":"<a short question>","suggestion":"<a rephrasing>"}. The question is a single plain-English sentence asking the user for the missing detail, so they can answer and you can try again. The suggestion is a concrete example sentence in plain English that is close to what the user wrote and that you CAN parse — e.g. "All cats are animals" or "Some dogs are friendly". Do not use technical terms (never say AST, formula, quantifier, relation, predicate or record type) and do not give instructions; just ask the question and give the example sentence. Asking on the first turn is preferred over guessing and far better than returning something that fails to parse. You may also return a Clarification at any later point instead of a correction.
 
 Example — "Every dog barks" parses to:
 {"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"x"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"dog","arity":1,"arguments":[{"type":"Variable","variable":"x"}]},"connective":"→","right":{"type":"Relation","relation":"bark","arity":1,"arguments":[{"type":"Variable","variable":"x"}]}}}
 
 Compound sentences join their parts with a Logical_Formula. Example — "Every dog barks and every cat sleeps" parses to:
 {"type":"Logical_Formula","left":{"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"x"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"dog","arity":1,"arguments":[{"type":"Variable","variable":"x"}]},"connective":"→","right":{"type":"Relation","relation":"bark","arity":1,"arguments":[{"type":"Variable","variable":"x"}]}}},"connective":"∧","right":{"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"y"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"cat","arity":1,"arguments":[{"type":"Variable","variable":"y"}]},"connective":"→","right":{"type":"Relation","relation":"sleep","arity":1,"arguments":[{"type":"Variable","variable":"y"}]}}}}
+
+A sentence about ONE specific named individual uses a Constant, NOT a quantifier or variable — do not turn it into "∀x" or "∃x". Join its parts with the connective word's symbol ("and" is ∧). Example — "Tom is a baby and Tom is small" parses to:
+{"type":"Logical_Formula","left":{"type":"Relation","relation":"baby","arity":1,"arguments":[{"type":"Constant","constant":"Tom"}]},"connective":"∧","right":{"type":"Relation","relation":"small","arity":1,"arguments":[{"type":"Constant","constant":"Tom"}]}}
+
+A comparison that names BOTH things is complete — "X is better/taller/older than Y" is a binary (arity-2) Relation, not a reason to ask. Example — "Tom is better than Jerry" parses to:
+{"type":"Relation","relation":"better","arity":2,"arguments":[{"type":"Constant","constant":"Tom"},{"type":"Constant","constant":"Jerry"}]}
 
 The record types:`;
 
@@ -125,6 +139,12 @@ const output = document.getElementById('parseOutput');
 const toggle = document.getElementById('parseToggle');
 const truthButton = document.getElementById('parseTruth');
 const table = document.getElementById('parseTable');
+const clarifyForm = document.getElementById('parseClarify');
+const reply = document.getElementById('parseReply');
+
+// the live message history, kept across clarification turns so a user's answer
+// resumes the same conversation rather than starting a fresh parse
+let conversation = null;
 
 // the last successfully parsed AST, and whether to show it as JSON vs a tree
 let currentAst = null;
@@ -277,18 +297,37 @@ function makeRestore(reverse) {
     return s => String(s).replace(re, c => reverse.get(c) ?? c);
 }
 
-form.addEventListener('submit', async (e) => {
+// Start a fresh parse: build a new conversation from the input and run the loop.
+form.addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = input.value.trim();
     if (!raw) return;
     const content = groupClauses(raw);
 
     const system = SYSTEM_PROMPT + '\n\n' + JSON.stringify(globalThis.records, null, 2);
-    const messages = [
+    conversation = [
         { role: 'system', content: system },
         { role: 'user', content },
     ];
+    runParse();
+});
 
+// The user answered a clarifying question: append their reply to the live
+// conversation and resume the parse loop with the full context intact.
+clarifyForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const answer = reply.value.trim();
+    if (!answer || !conversation) return;
+    conversation.push({ role: 'user', content: answer });
+    reply.value = '';
+    runParse();
+});
+
+// Run the attempt loop over the live `conversation`, self-correcting invalid
+// ASTs and, when it can't produce a valid parse, pausing to ask the user a
+// clarifying question (showClarification) so they can answer and resume.
+async function runParse() {
+    hideClarify();
     thinking.textContent = '';
     output.textContent = 'Thinking…';
     toggle.hidden = true;
@@ -297,18 +336,18 @@ form.addEventListener('submit', async (e) => {
     try {
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             const label = attempt === 1 ? 'Thinking…' : `Re-checking… (attempt ${attempt})`;
-            const answer = await streamChat(messages, label);
-            messages.push({ role: 'assistant', content: answer });
+            const answer = await streamChat(conversation, label);
+            conversation.push({ role: 'assistant', content: answer });
 
             let ast;
             try {
                 ast = parseAst(answer);
             } catch (parseErr) {
                 if (attempt === MAX_ATTEMPTS) break;
-                messages.push(correction([parseErr.message]));
+                conversation.push(correction([parseErr.message]));
                 continue;
             }
-            // the model may decide the sentence can't be parsed and ask to rephrase
+            // the model may decide the sentence can't be parsed and ask the user
             if (ast.type === 'Clarification') { showClarification(ast); return; }
 
             const errors = validateAst(ast);
@@ -318,56 +357,75 @@ form.addEventListener('submit', async (e) => {
                 renderResult();
                 toggle.hidden = false;
                 truthButton.hidden = false;
+                unloadModel();   // parse done — free the model from memory
                 return;
             }
             if (attempt === MAX_ATTEMPTS) break;
-            messages.push(correction(errors));
+            conversation.push(correction(errors));
         }
-        // couldn't produce a valid parse — ask the model how to rephrase
-        showClarification(await requestClarification(messages));
+        // couldn't produce a valid parse — ask the user a clarifying question.
+        // Keep the model loaded (don't unload): a reply will resume this
+        // conversation and we want the model warm for the next turn.
+        showClarification(await requestClarification(conversation));
     } catch (err) {
         thinking.textContent = '';
         output.textContent = 'Request failed: ' + (err?.message ?? err);
-    } finally {
-        // free the model from memory now the parse is done (best-effort)
-        unloadModel();
+        unloadModel();   // request failed — free the model from memory
     }
-});
+}
 
 // Ask Ollama to unload the model from memory immediately (keep_alive: 0).
 function unloadModel() {
     ollama.generate({ model: MODEL, keep_alive: 0 }).catch(() => { /* best-effort */ });
 }
 
-// Ask the model, after failed attempts, for a plain-English rephrasing suggestion.
+// Ask the model, after failed attempts, for a clarifying question to put to the user.
 async function requestClarification(messages) {
     messages.push({
         role: 'user',
         content: 'You could not parse that. Reply with ONLY this JSON: '
-            + '{"type":"Clarification","suggestion":"<a concrete example sentence in plain '
+            + '{"type":"Clarification","question":"<a short plain-English question asking '
+            + 'me what I meant>","suggestion":"<a concrete example sentence in plain '
             + 'English, close to what I wrote, that you can parse>"}. '
-            + 'No technical terms, just the example sentence.',
+            + 'No technical terms, just the question and the example sentence.',
     });
     const answer = await streamChat(messages, 'Thinking…');
     try {
         const ast = parseAst(answer);
         if (ast.type === 'Clarification') return ast;
     } catch { /* fall through to a generic clarification */ }
-    return { suggestion: '' };
+    return { question: '', suggestion: '' };
 }
 
-// Render a plain-English rephrasing suggestion to the user instead of an AST.
-function showClarification({ suggestion }) {
+// Put the model's clarifying question to the user and reveal the reply box, so
+// their answer can resume the same conversation (clarifyForm's submit handler).
+function showClarification({ question, suggestion }) {
     thinking.textContent = '';
-    let text = "I couldn't quite understand that sentence.\n\nTry rephrasing it — for example:\n";
-    text += suggestion || 'All cats are animals';
-    text += '\n\nThen parse again.';
+    let text = question?.trim() || "I couldn't quite understand that sentence.";
+    if (suggestion) text += `\n\nFor example, you could try: ${suggestion}`;
     output.textContent = text;
+    reply.value = '';
+    clarifyForm.hidden = false;
+    reply.focus();
+}
+
+// Hide the clarification reply box (while a parse is running or once it succeeds).
+function hideClarify() {
+    clarifyForm.hidden = true;
 }
 
 // Stream one chat turn, showing reasoning and answer live; returns the answer text.
 async function streamChat(messages, label) {
-    const stream = await ollama.chat({ model: MODEL, messages, stream: true });
+    // think:false skips the chain-of-thought phase — the bulk of the latency
+    // (full thinking is ~55-90s per parse). On its own that produced wrong ASTs,
+    // but combined with the explicit quantifier/connective rule in the prompt, the
+    // semantic check (checkSemantics) as a backstop, and greedy decoding below, it
+    // parses correctly in ~9s. temperature 0 = greedy: we want the single best
+    // parse, not varied sampling, so the model follows the rules deterministically
+    // instead of occasionally straying into a wrong-but-plausible AST that retries.
+    const stream = await ollama.chat({
+        model: MODEL, messages, stream: true, think: false, options: { temperature: 0 },
+    });
     let reasoning = '';
     let answer = '';
     thinking.textContent = '';
@@ -381,13 +439,20 @@ async function streamChat(messages, label) {
     return answer;
 }
 
-// a user turn that reports the validation errors and asks for a corrected AST
+// A user turn reporting the validation errors. The model may fix the AST, but
+// only if it is confident — otherwise it should ask the user for help rather
+// than burn retries guessing. This offers that choice explicitly, because the
+// per-turn instruction otherwise overrides the system prompt's clarify option.
 function correction(errors) {
     return {
         role: 'user',
         content: 'The AST you returned is invalid:\n'
             + errors.map(x => `- ${x}`).join('\n')
-            + '\nReturn only the corrected AST as JSON.',
+            + '\nIf you are confident of the fix, return only the corrected AST as JSON. '
+            + 'But if you are unsure what I meant, or the sentence is ambiguous or missing '
+            + 'information you need to parse it, do NOT guess or keep retrying — instead ask '
+            + 'me for help by returning ONLY this JSON: {"type":"Clarification","question":'
+            + '"<a short plain-English question>","suggestion":"<an example sentence you can parse>"}.',
     };
 }
 
@@ -439,7 +504,40 @@ function validateAst(ast) {
     }
     const errors = [];
     validateNode(ast, 'root', byName, errors, 'Formula');
+    checkSemantics(ast, 'root', errors);
     return errors;
+}
+
+// Meaning-level checks for ASTs that are structurally valid but logically
+// malformed — the structural rules only see types/arity, so a well-formed but
+// nonsensical formula like ∃x(P(x) → Q(x)) sails through. These catch the
+// quantifier/connective mismatches a natural sentence never actually means.
+function checkSemantics(node, path, errors) {
+    if (node == null || typeof node !== 'object') return;
+
+    // ∃ directly over an implication is almost always wrong: ∃x(P→Q) is
+    // vacuously true whenever some x fails P, so it carries essentially no
+    // content. Existentials pair with ∧; implications pair with ∀.
+    if (node.type === 'Existential_Formula'
+        && node.quantifier === '∃'
+        && node.formula?.type === 'Logical_Formula'
+        && node.formula.connective === '→') {
+        errors.push(`${path}: "∃" (there exists) directly over "→" (implies) is `
+            + `logically degenerate — ∃x(P→Q) is true whenever some x is not P, so it `
+            + `says almost nothing. Use "∃x(P ∧ Q)" for "some P is Q", or "∀x(P → Q)" `
+            + `for "all P are Q". If the sentence is about one specific named individual, `
+            + `do not quantify at all: use the name as a Constant joined by the connective `
+            + `(e.g. "Tom is a baby and Tom is small" is baby(Tom) ∧ small(Tom)).`);
+    }
+
+    for (const key of ['left', 'right', 'formula']) {
+        if (node[key] != null) checkSemantics(node[key], `${path}.${key}`, errors);
+    }
+    for (const key of ['arguments', 'variables', 'terms', 'formulas']) {
+        if (Array.isArray(node[key])) {
+            node[key].forEach((child, i) => checkSemantics(child, `${path}.${key}[${i}]`, errors));
+        }
+    }
 }
 
 // Validate a node against its record type, where `expected` is the attribute

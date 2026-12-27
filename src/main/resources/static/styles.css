@@ -116,14 +116,16 @@ p.sub { margin-top: 0; color: #666; }
 .typed { font-size: 0.85rem; color: #555; align-self: center; }
 .typed code { background: rgba(127,127,127,0.12); padding: 0 0.25rem; border-radius: 4px; }
 form { display: flex; gap: 0.5rem; margin-top: 1rem; }
-#input, #parseInput {
+/* a form with display:flex would override the UA [hidden] rule, so re-hide it */
+#parseClarify[hidden] { display: none; }
+#input, #parseInput, #parseReply {
     flex: 1;
     font-size: 1.1rem;
     padding: 0.6rem 0.7rem;
     border: 1px solid #bbb;
     border-radius: 6px;
 }
-#submit, #parseSubmit, #parseToggle, #parseTruth, #tautology, #truthTable, #ast {
+#submit, #parseSubmit, #parseReplySubmit, #parseToggle, #parseTruth, #tautology, #truthTable, #ast {
     font-size: 1.05rem;
     padding: 0.6rem 1.1rem;
     cursor: pointer;
@@ -133,7 +135,7 @@ form { display: flex; gap: 0.5rem; margin-top: 1rem; }
     color: #fff;
     white-space: nowrap;
 }
-#submit:hover, #parseSubmit:hover { background: #265fc4; }
+#submit:hover, #parseSubmit:hover, #parseReplySubmit:hover { background: #265fc4; }
 #parseToggle, #parseTruth, #tautology, #truthTable, #ast { background: #5a6b85; }
 #parseToggle:hover, #parseTruth:hover, #tautology:hover, #truthTable:hover, #ast:hover { background: #4b5a71; }
 .parse-actions { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
