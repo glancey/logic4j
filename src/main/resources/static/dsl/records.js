@@ -217,6 +217,66 @@ const records = (() => {
         format("the formulas separated by spaces", "{formulas: }")
     ]);
 
+    // --- sorts & interpreted theory (reading B: typed, computed values) -------
+    // FOL symbols are uninterpreted — they have no value, so nothing to compute.
+    // Business knowledge needs values: numbers, dates, money, durations. SORTS
+    // type the terms; the theory gives each interpreted operator a signature
+    // (operand sorts -> result sort), so "exceeds"/"<"/"*" actually mean something.
+    // Operators overload on operand sorts (e.g. "+" on Numbers vs Date+Duration).
+    // This machinery stays OUT of `objects`, so the FOL prompt the model receives
+    // does NOT grow — a business DSL ships only the sorts/operators it uses.
+    const SORTS = ["Number", "Integer", "Boolean", "Date", "Duration", "Money", "Text"];
+
+    const op = (symbol, operands, result) => ({ symbol, operands, result });
+    const theory = [
+        op("+", ["Number", "Number"], "Number"),
+        op("-", ["Number", "Number"], "Number"),
+        op("*", ["Number", "Number"], "Number"),
+        op("/", ["Number", "Number"], "Number"),
+        op("<", ["Number", "Number"], "Boolean"),
+        op(">", ["Number", "Number"], "Boolean"),
+        op("=", ["Number", "Number"], "Boolean"),
+        op("<", ["Duration", "Duration"], "Boolean"),
+        op(">", ["Duration", "Duration"], "Boolean"),
+        op("<", ["Money", "Money"], "Boolean"),
+        op(">", ["Money", "Money"], "Boolean"),
+        op("before", ["Date", "Date"], "Boolean"),
+        op("after", ["Date", "Date"], "Boolean"),
+        op("+", ["Date", "Duration"], "Date")   // a date plus a span is a date
+    ];
+
+    // Typed constructs — the object language of an arithmetic/business DSL. A
+    // literal carries a value of its sort; Apply is one interpreted operator over
+    // two typed operands, covering both comparisons ("(rentalLength > oneWeek)")
+    // and arithmetic ("(baseRate * discount)"). Its result sort comes from the
+    // matching theory signature.
+    const numberLiteral = recordType("Number_Literal", [
+        attribute("value", "Number"),
+        format("the number", "{value}")
+    ]);
+    const durationLiteral = recordType("Duration_Literal", [
+        attribute("value", "Number"),
+        attribute("unit", "text"),
+        format("the amount and its unit", "{value}{unit}")
+    ]);
+    const dateLiteral = recordType("Date_Literal", [
+        attribute("value", "text"),
+        format("the date", "{value}")
+    ]);
+    const moneyLiteral = recordType("Money_Literal", [
+        attribute("value", "Number"),
+        attribute("currency", "text"),
+        format("the amount with currency", "{currency}{value}")
+    ]);
+    const apply = recordType("Apply", [
+        attribute("operator", "text"),
+        attribute("left", "Term"),
+        attribute("right", "Term"),
+        format("the operands around the operator, in parentheses",
+            "({left} {operator} {right})")
+    ]);
+    const typed = { numberLiteral, durationLiteral, dateLiteral, moneyLiteral, apply };
+
     // Two namespaces. `meta` is the schema language (how DSLs are described);
     // `objects` is the logic language this particular DSL describes. Reading B
     // (generate a DSL) works over `meta`; reading A (parse a sentence) works over
@@ -228,7 +288,9 @@ const records = (() => {
         formula, comparative, relation, logical, existential, formulaList
     };
 
-    const all = { ...meta, ...objects };
+    // `objects` (the FOL prompt) stays lean; typed constructs join only `all`, so
+    // they are schema-checked and browsable but never sent in the FOL prompt.
+    const all = { ...meta, ...objects, ...typed };
 
     // --- closure check ------------------------------------------------------
     // Prove the model is a real, self-describing schema. Three layers, each kept
@@ -242,7 +304,7 @@ const records = (() => {
     //      never both" is enforced because it is declared, not hand-coded here.
     // Returns the problem list (empty when well-formed) — the meta-validator the
     // DSL generator runs over LLM-proposed record types.
-    const PRIMITIVES = new Set(["text", "Number"]);
+    const PRIMITIVES = new Set(["text", "Number", ...SORTS]);  // sorts are primitive types too
     const TYPE_PREFIXES = ["list of ", "reference to "];  // X-of-Y type constructors
 
     const validate = () => {
@@ -325,6 +387,37 @@ const records = (() => {
         console.error("records.js is not a well-formed schema:\n" + problems.join("\n"));
     }
 
+    // Sort-check a typed-construct instance: infer each term's sort and confirm
+    // every operator is applied to operands some theory signature allows. Returns
+    // { sort, problems } — the seed of the typed certifier/evaluator that replaces
+    // the truth table for arithmetic DSLs (a truth table can't enumerate Numbers).
+    // (An Attribute Reference would resolve to its attribute's declared sort; left
+    // out of this sketch.)
+    const typeCheck = (node) => {
+        const problems = [];
+        const LITERAL_SORT = {
+            Number_Literal: "Number", Duration_Literal: "Duration",
+            Date_Literal: "Date", Money_Literal: "Money"
+        };
+        const sortOf = (n) => {
+            if (n == null || typeof n !== "object") return null;
+            if (LITERAL_SORT[n.type]) return LITERAL_SORT[n.type];
+            if (n.type === "Apply") {
+                const l = sortOf(n.left), r = sortOf(n.right);
+                const sig = theory.find(s => s.symbol === n.operator
+                    && s.operands[0] === l && s.operands[1] === r);
+                if (!sig) {
+                    problems.push(`operator "${n.operator}" has no signature for (${l}, ${r})`);
+                    return null;
+                }
+                return sig.result;
+            }
+            problems.push(`cannot determine the sort of "${n?.type ?? typeof n}"`);
+            return null;
+        };
+        return { sort: sortOf(node), problems };
+    };
+
     // `all` is the pure map of record types the DSL-browser tab enumerates (the
     // two meta types included — they are real, browsable record types). The
     // `meta`/`objects` groups and validate are attached non-enumerably so
@@ -336,8 +429,12 @@ const records = (() => {
 
     Object.defineProperty(all, "meta", { value: meta, enumerable: false });
     Object.defineProperty(all, "objects", { value: objects, enumerable: false });
+    Object.defineProperty(all, "typed", { value: typed, enumerable: false });
+    Object.defineProperty(all, "sorts", { value: SORTS, enumerable: false });
+    Object.defineProperty(all, "theory", { value: theory, enumerable: false });
     Object.defineProperty(all, "build", { value: build, enumerable: false });
     Object.defineProperty(all, "validate", { value: validate, enumerable: false });
+    Object.defineProperty(all, "typeCheck", { value: typeCheck, enumerable: false });
     return all;
 })();
 
