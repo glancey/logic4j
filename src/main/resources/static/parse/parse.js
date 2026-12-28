@@ -169,7 +169,7 @@ truthButton.addEventListener('click', async () => {
         // The logic model needs constant/operation symbols to be a single
         // character, so map them onto letters for the evaluation, then restore the
         // originals in the display. Relations and variables are left as written.
-        const { clone, reverse, shortage } = toSingleCharConstants(currentAst);
+        const { clone, reverse, shortage } = toSingleCharSymbols(currentAst);
         if (shortage) {
             table.textContent =
                 "Can't build a truth table — more than 26 distinct names in one sentence.";
@@ -238,18 +238,21 @@ function astToFormula(n) {
 // the model and the formal grammar read the sentence differently; we surface it
 // rather than hide it, precisely because the upstream parser is an LLM.
 // The signature-free parse accepts multi-character relations and any number of
-// them, but the logic model still requires constant and operation symbols to be a
-// single character (Individual_Constant / Operation_Symbol). With no signature
-// pool to borrow from, map each distinct constant/operation name onto its own
-// uppercase letter; relations and variables are left exactly as the model wrote
-// them. No 3-symbol shortage — the only bound is the 26-letter alphabet.
-function toSingleCharConstants(ast) {
-    const pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+// them, but the logic model requires the three single-character symbol kinds —
+// constants and operation operators (single char) and variables (a single
+// lower-case a-z) — to be exactly that. With no signature pool to borrow from,
+// map each distinct constant/operation onto its own upper-case letter and each
+// distinct variable onto its own lower-case letter, consistently (so a variable's
+// binding is preserved). Relations are left as the model wrote them. The only
+// bound is the alphabet: 26 non-variable symbols and 26 variables.
+function toSingleCharSymbols(ast) {
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');   // constants & operations
+    const lower = 'abcdefghijklmnopqrstuvwxyz'.split('');   // variables (must be a-z)
     const forward = new Map();   // "kind:name" -> letter
     const reverse = new Map();   // letter -> original name
     let shortage = false;
 
-    const take = (key, name) => {
+    const take = (pool, key, name) => {
         if (forward.has(key)) return forward.get(key);
         if (pool.length === 0) { shortage = true; return name; }
         const letter = pool.shift();
@@ -260,8 +263,9 @@ function toSingleCharConstants(ast) {
     const clone = (node) => {
         if (node == null || typeof node !== 'object') return node;
         const copy = { ...node };
-        if (node.type === 'Constant') copy.constant = take(`C:${node.constant}`, node.constant);
-        else if (node.type === 'Operation') copy.operator = take(`O:${node.operator}`, node.operator);
+        if (node.type === 'Constant') copy.constant = take(upper, `C:${node.constant}`, node.constant);
+        else if (node.type === 'Operation') copy.operator = take(upper, `O:${node.operator}`, node.operator);
+        else if (node.type === 'Variable') copy.variable = take(lower, `V:${node.variable}`, node.variable);
         for (const k of ['left', 'right', 'formula']) if (node[k] != null) copy[k] = clone(node[k]);
         for (const k of ['arguments', 'variables', 'terms', 'formulas']) if (Array.isArray(node[k])) copy[k] = node[k].map(clone);
         return copy;
@@ -270,7 +274,7 @@ function toSingleCharConstants(ast) {
 }
 
 async function crossCheckAntlr(ast) {
-    const { clone, reverse, shortage } = toSingleCharConstants(ast);
+    const { clone, reverse, shortage } = toSingleCharSymbols(ast);
     if (shortage) {
         return { state: 'skipped',
             message: 'Not cross-checked — more than 26 distinct names in one sentence.' };
