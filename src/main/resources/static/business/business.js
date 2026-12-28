@@ -219,7 +219,8 @@ function convertPrompt() {
         'sub-expressions. NEVER make the whole rule a single Apply, and never use "if"/"then"/"implies"',
         'as an operator. A rule with no condition is just <expr>.',
         '<expr> is one of:',
-        '  {"type":"Apply","operator":"<relation name>","left":<expr>,"right":<expr>}  — ONE relation',
+        '  {"type":"Apply","operator":"<relation name>","left":<operand>,"right":<operand>}  — ONE relation;',
+        '      each operand is an entity (Ref) or a literal, NEVER another Apply/relation',
         '  {"type":"Ref","name":"<type name>"}  — a domain type/entity',
         '  a literal: {"type":"Number_Literal","value":n} | {"type":"Percentage_Literal","value":n} |',
         '    {"type":"Money_Literal","value":n,"currency":"$"} | {"type":"Duration_Literal","value":n,"unit":"days"} | {"type":"Date_Literal","value":"..."}',
@@ -233,14 +234,51 @@ function convertPrompt() {
     ].join('\n');
 }
 
-async function convertRule(rule) {
+const MAX_CONVERT_ATTEMPTS = 3;
+
+async function chatOnce(messages) {
     const stream = await ollama.chat({
-        model: MODEL, stream: true, think: false, options: { temperature: 0 },
-        messages: [{ role: 'system', content: convertPrompt() }, { role: 'user', content: rule.english }],
+        model: MODEL, stream: true, think: false, options: { temperature: 0 }, messages,
     });
     let content = '';
     for await (const part of stream) content += part.message?.content ?? '';
-    return parseJson(content);
+    return content;
+}
+
+// Convert a rule to an AST, self-correcting against the checks: a conditional must
+// be {if,then}, and the logical skeleton must pass ANTLR. On failure we feed the
+// exact problem back and re-prompt — so ANTLR actively drives the generation, not
+// just reports on it. Returns the last {ast, antlr} even if still flagged.
+async function convertRuleChecked(rule, onAttempt) {
+    const conversation = [
+        { role: 'system', content: convertPrompt() },
+        { role: 'user', content: rule.english },
+    ];
+    let ast = null, antlr = null;
+    for (let attempt = 1; attempt <= MAX_CONVERT_ATTEMPTS; attempt++) {
+        if (onAttempt) onAttempt(attempt);
+        const answer = await chatOnce(conversation);
+        conversation.push({ role: 'assistant', content: answer });
+        try {
+            ast = parseJson(answer);
+        } catch {
+            ast = null; antlr = null;
+            conversation.push({ role: 'user', content: 'That was not valid JSON. Reply with ONLY the AST as JSON.' });
+            continue;
+        }
+        const problems = [];
+        if (/\b(if|when)\b/i.test(rule.english) && ast.if === undefined && ast.then === undefined) {
+            problems.push('This rule is a conditional, so the TOP-LEVEL node must be {"if":<condition>,"then":<consequence>} — not a single Apply.');
+        }
+        antlr = await crossCheckRule({ ast });
+        if (antlr && !antlr.ok) {
+            problems.push('The logical structure is not well-formed (ANTLR: ' + antlr.detail
+                + '). Each relation argument (left/right) must be an entity (Ref) or a literal, never another relation/Apply.');
+        }
+        if (!problems.length) return { ast, antlr };
+        conversation.push({ role: 'user', content: 'Not correct: ' + problems.join(' ') + ' Return the corrected AST, JSON only.' });
+    }
+    return { ast, antlr };
 }
 
 // --- ANTLR cross-check on the rule's logical skeleton -------------------------
@@ -305,14 +343,17 @@ $('bizConvert').addEventListener('click', async () => {
     if (!todo.length) { status('every rule already has an AST', 'ok'); return; }
     let done = 0;
     for (const rule of todo) {
-        status(`Converting ${done + 1} / ${todo.length}…`);
         try {
-            rule.ast = await convertRule(rule);
-            rule.antlr = await crossCheckRule(rule);   // ANTLR cross-check the skeleton
+            const { ast, antlr } = await convertRuleChecked(rule, a =>
+                status(`Converting ${done + 1} / ${todo.length}${a > 1 ? ` (fixing — attempt ${a})` : ''}…`));
+            rule.ast = ast;
+            rule.antlr = antlr;
             done++;
         } catch (err) { status('✗ ' + (err?.message ?? err), 'bad'); renderSummary(); return; }
     }
-    status(`✓ converted ${done} rule(s) to AST`, 'ok');
+    const bad = todo.filter(r => r.antlr && !r.antlr.ok).length;
+    status(bad ? `converted ${done}, but ${bad} still fail the logic check` : `✓ converted ${done} rule(s) to AST`,
+        bad ? 'bad' : 'ok');
     renderSummary();
 });
 
