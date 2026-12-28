@@ -17,6 +17,8 @@ Use the universal quantifier "∀" for "all"/"every"/"each", and the existential
 
 Pair quantifiers and connectives correctly: "∀" goes with "→" (∀x(A(x) → B(x))), and "∃" goes with "∧" (∃x(A(x) ∧ B(x))). NEVER put "∃" directly over "→": ∃x(A → B) is logically degenerate and always wrong. A sentence about ONE specific named individual (Tom, Mary, Jerry) is NOT quantified at all — use the name as a Constant and join clauses with the stated connective, e.g. "Tom is a baby and Tom is small" is baby(Tom) ∧ small(Tom), never ∃x or ∀x.
 
+Negation ("not", "no", "none", "never", "nothing") is the UNARY connective "~". It wraps exactly ONE formula: make a Logical_Formula with "connective":"~", the negated formula as "left", and NO "right" field at all. "X is not Y" is ~Y(X). "No X are Y" means every X is not Y: ∀x(X(x) → ~Y(x)), where the "→" right operand is the negation ~Y(x). NEVER place "~" between two formulas as if it joined them like "and"/"or" — it has no right operand.
+
 FIRST, before you build anything, check that the sentence is complete and unambiguous enough to parse. If it is NOT, do NOT attempt an AST and do NOT guess — ask the user right away. A sentence is not ready to parse when, for example:
 - it uses a comparative word — "better", "worse", "taller", "older", "more", "less" — with no "than ___" saying what it is compared to ("Tom is better" → better than what?). But an ordinary adjective like "small", "red", "happy" or a noun like "baby" is NOT a comparison — it is a complete unary property, so parse it; do NOT ask;
 - it uses a pronoun with no clear subject — "He is tall", "It is red";
@@ -36,6 +38,9 @@ A sentence about ONE specific named individual uses a Constant, NOT a quantifier
 
 A comparison that names BOTH things is complete — "X is better/taller/older than Y" is a binary (arity-2) Relation, not a reason to ask. Example — "Tom is better than Jerry" parses to:
 {"type":"Relation","relation":"better","arity":2,"arguments":[{"type":"Constant","constant":"Tom"},{"type":"Constant","constant":"Jerry"}]}
+
+Negation example — "No babies are big" (every baby is not big) parses to a "→" whose right side is the unary "~" (note: that inner Logical_Formula has NO "right"):
+{"type":"Existential_Formula","quantifier":"∀","arity":1,"variables":[{"type":"Variable","variable":"x"}],"formula":{"type":"Logical_Formula","left":{"type":"Relation","relation":"baby","arity":1,"arguments":[{"type":"Variable","variable":"x"}]},"connective":"→","right":{"type":"Logical_Formula","connective":"~","left":{"type":"Relation","relation":"big","arity":1,"arguments":[{"type":"Variable","variable":"x"}]}}}}
 
 The record types:`;
 
@@ -602,10 +607,25 @@ function validateNode(node, path, byName, errors, expected) {
             continue;
         }
         const { name, type } = item.settings;
-        // Logical_Formula's right is absent only for the unary "~"
+        // Logical_Formula's "right" is present for a binary connective and absent
+        // for the unary negation "~" — enforce both directions, so a mis-structured
+        // negation (e.g. "~" used as a binary connective) is caught here rather than
+        // rendered into a malformed formula the parser then rejects.
+        if (node.type === 'Logical_Formula' && name === 'right') {
+            if (node.connective === NOT) {
+                if (node.right !== undefined) {
+                    errors.push(`${path}: "~" (not) is unary — put the negated formula in "left" and omit "right"`);
+                }
+                continue;   // unary negation has no right to validate
+            }
+            if (node.right === undefined) {
+                errors.push(`${path}.right: missing`);
+                continue;
+            }
+            // binary connective with a right present → validate it below
+        }
         if (node[name] === undefined) {
-            const optional = node.type === 'Logical_Formula' && name === 'right' && node.connective === NOT;
-            if (!optional) errors.push(`${path}.${name}: missing`);
+            errors.push(`${path}.${name}: missing`);
             continue;
         }
         if (type === 'text') {
