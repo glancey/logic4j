@@ -11,41 +11,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * HTTP endpoint that reports whether a submitted formula is a tautology,
- * delegating to {@link Validator}.
+ * HTTP endpoint that returns the truth table of a submitted formula, delegating
+ * to {@link Validator}. The formula is parsed signature-free (see {@link Parse}),
+ * so any predicate and constant names are accepted.
  */
 @RestController
 public class ValidateController {
 
     /** The submitted text. */
     public record ValidateRequest(String input) {
-    }
-
-    /**
-     * The outcome of a validation.
-     *
-     * @param valid     whether the input was a well-formed, evaluable formula
-     * @param tautology whether the formula is true under every assignment, or
-     *                  {@code null} when invalid
-     * @param symbol    the normalised rendering of the formula when valid
-     * @param error     the error message when invalid, otherwise {@code null}
-     */
-    public record ValidateResponse(boolean valid, Boolean tautology, String symbol, String error) {
-    }
-
-    @PostMapping(value = "/api/validate",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    public ValidateResponse validate(@RequestBody ValidateRequest request) {
-        try {
-            Formula formula = Parse.parseFormula(request.input());
-            return new ValidateResponse(true, Validator.isTautology(formula), formula.symbol(), null);
-        } catch (ParseException e) {
-            String where = e.position() > 0 ? " (position " + e.position() + ")" : "";
-            return new ValidateResponse(false, null, null, e.getMessage() + where);
-        } catch (IllegalArgumentException e) {
-            return new ValidateResponse(false, null, null, e.getMessage());
-        }
     }
 
     /**

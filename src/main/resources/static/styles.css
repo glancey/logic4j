@@ -80,6 +80,17 @@ body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+/* ANTLR cross-check verdict on the Parse tab */
+.cross-check:empty { display: none; }
+.cross-check {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    color: #777;
+}
+.cross-check[data-state="agree"] { color: #1a7f37; }       /* green */
+.cross-check[data-state="disagree"] { color: #cf222e; }    /* red */
+.cross-check[data-state="pending"] { color: #888; }
+
 .fieldsets { display: flex; flex-wrap: wrap; gap: 0.9rem; }
 .fieldsets .group { flex: 1 1 320px; margin: 0.9rem 0 0; }
 h1 { margin-bottom: 0.25rem; }

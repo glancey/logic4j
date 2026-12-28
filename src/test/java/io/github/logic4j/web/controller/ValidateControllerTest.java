@@ -20,11 +20,7 @@ class ValidateControllerTest {
     private MockMvc mvc;
 
     private void send(String json, ResultAssertions assertions) throws Exception {
-        send("/api/validate", json, assertions);
-    }
-
-    private void send(String path, String json, ResultAssertions assertions) throws Exception {
-        assertions.apply(mvc.perform(post(path)
+        assertions.apply(mvc.perform(post("/api/truth-table")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json)));
     }
@@ -35,34 +31,9 @@ class ValidateControllerTest {
     }
 
     @Test
-    void reportsATautology() throws Exception {
-        send("{\"input\":\"(P = Q) → (P = Q)\"}", r -> r
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valid").value(true))
-                .andExpect(jsonPath("$.tautology").value(true))
-                .andExpect(jsonPath("$.symbol").value("((P = Q) → (P = Q))")));
-    }
-
-    @Test
-    void reportsANonTautology() throws Exception {
-        send("{\"input\":\"(P = Q) ∨ (X = Z)\"}", r -> r
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valid").value(true))
-                .andExpect(jsonPath("$.tautology").value(false)));
-    }
-
-    @Test
-    void relationOrItsNegationIsATautology() throws Exception {
-        send("{\"input\":\"R(x) ∨ ~R(x)\"}", r -> r
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valid").value(true))
-                .andExpect(jsonPath("$.tautology").value(true)));
-    }
-
-    @Test
     void returnsATruthTable() throws Exception {
         // two atoms -> 4 rows; columns are the two atoms plus the formula
-        send("/api/truth-table", "{\"input\":\"(P = Q) ∨ (X = Z)\"}", r -> r
+        send("{\"input\":\"(P = Q) ∨ (X = Z)\"}", r -> r
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.atoms.length()").value(2))
@@ -72,6 +43,15 @@ class ValidateControllerTest {
                 .andExpect(jsonPath("$.rows[0].result").value("T"))
                 .andExpect(jsonPath("$.rows[3].values").value(org.hamcrest.Matchers.contains("F", "F")))
                 .andExpect(jsonPath("$.rows[3].result").value("F")));
+    }
+
+    @Test
+    void acceptsAnyRelationName_noSignature() throws Exception {
+        // "dog" is in no signature; the signature-free parse evaluates it fine.
+        send("{\"input\":\"dog(P) ∨ ~dog(P)\"}", r -> r
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.atoms.length()").value(1)));
     }
 
     @Test

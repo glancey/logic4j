@@ -22,7 +22,7 @@ public final class AstTool {
         }
         String input = String.join(" ", args);
         try {
-            System.out.println(Ast.render(Parse.parseConstruct(input)));
+            System.out.println(Ast.render(ConstructParser.parse(input)));
         } catch (ParseException e) {
             String where = e.position() > 0 ? " (position " + e.position() + ")" : "";
             System.err.println("parse error: " + e.getMessage() + where);

@@ -139,6 +139,7 @@ const output = document.getElementById('parseOutput');
 const toggle = document.getElementById('parseToggle');
 const truthButton = document.getElementById('parseTruth');
 const table = document.getElementById('parseTable');
+const crossCheck = document.getElementById('parseCrossCheck');
 const clarifyForm = document.getElementById('parseClarify');
 const reply = document.getElementById('parseReply');
 
@@ -160,14 +161,13 @@ truthButton.addEventListener('click', async () => {
     if (!currentAst) return;
     table.textContent = 'Evaluating…';
     try {
-        // AST symbols can be any string, but the parser only accepts the signature's
-        // defined symbols — map onto those for the evaluation, then restore originals.
-        const signature = await getSignature();
-        const { clone, reverse, shortage } = adaptSymbols(currentAst, signature);
+        // The logic model needs constant/operation symbols to be a single
+        // character, so map them onto letters for the evaluation, then restore the
+        // originals in the display. Relations and variables are left as written.
+        const { clone, reverse, shortage } = toSingleCharConstants(currentAst);
         if (shortage) {
             table.textContent =
-                `Can't build a truth table — the sentence uses more distinct ${shortage} `
-                + 'than the signature defines.';
+                "Can't build a truth table — more than 26 distinct names in one sentence.";
             return;
         }
         const restore = makeRestore(reverse);
@@ -191,24 +191,115 @@ function renderResult() {
     toggle.textContent = showJson ? 'Show tree' : 'Show JSON';
 }
 
-// the formula string of an AST node, mirroring the Java symbol() renderings
+// The format-rule templates from records.js, keyed by record-type name — the one
+// place a construct's rendering is defined. Built once from globalThis.records.
+let formatTemplates = null;
+function templateFor(type) {
+    if (!formatTemplates) {
+        formatTemplates = {};
+        for (const rec of Object.values(globalThis.records.objects)) {
+            const rule = rec.settings.attributes.find(a => a.settings.constraint === 'format');
+            if (rule) formatTemplates[rec.settings.name] = rule.settings.template;
+        }
+    }
+    return formatTemplates[type] ?? null;
+}
+
+// Render an AST node to its canonical symbolic string by interpreting the
+// construct's format template (see records.js): {attr} substitutes the attribute
+// — a value as-is, a child node recursively, or a list joined by {attr:sep}.
+// Unary negation is the one shape a flat template can't express, so it is special.
 function astToFormula(n) {
-    switch (n.type) {
-        case 'Variable': return n.variable;
-        case 'Constant': return n.constant;
-        case 'Operation': return `${n.operator}(${(n.arguments ?? []).map(astToFormula).join(', ')})`;
-        case 'Relation': return `${n.relation}(${(n.arguments ?? []).map(astToFormula).join(', ')})`;
-        case 'Comparative_Formula':
-            return `(${astToFormula(n.left)} ${n.comparator} ${astToFormula(n.right)})`;
-        case 'Logical_Formula':
-            return n.right == null
-                ? `${n.connective}${astToFormula(n.left)}`
-                : `(${astToFormula(n.left)} ${n.connective} ${astToFormula(n.right)})`;
-        case 'Existential_Formula':
-            return `(${n.quantifier}${(n.variables ?? []).map(v => v.variable).join('')}${astToFormula(n.formula)})`;
-        case 'Term_List': return (n.terms ?? []).map(astToFormula).join(' ');
-        case 'Formula_List': return (n.formulas ?? []).map(astToFormula).join(' ');
-        default: return '';
+    if (n == null || typeof n !== 'object') return n == null ? '' : String(n);
+    if (n.type === 'Logical_Formula' && n.right == null) {
+        return `${n.connective}${astToFormula(n.left)}`;   // ~left
+    }
+    const template = templateFor(n.type);
+    if (template == null) return '';
+    return template.replace(/\{(\w+)(?::([^}]*))?\}/g, (_match, attr, sep = '') => {
+        const value = n[attr];
+        if (Array.isArray(value)) return value.map(astToFormula).join(sep);
+        if (value != null && typeof value === 'object') return astToFormula(value);
+        return value == null ? '' : String(value);
+    });
+}
+
+// Independent cross-check. ANTLR is no longer the parser on this path, but it
+// still *certifies* the LLM's output: render the AST to its canonical symbolic
+// form and have the server's grammar confirm it is a well-formed formula of the
+// same shape. This uses the signature-free parse (/api/parse/wellformed), so it
+// accepts arbitrary predicate/constant names and any number of them — the symbols
+// are irrelevant to structure, which is all we are certifying. A mismatch means
+// the model and the formal grammar read the sentence differently; we surface it
+// rather than hide it, precisely because the upstream parser is an LLM.
+// The signature-free parse accepts multi-character relations and any number of
+// them, but the logic model still requires constant and operation symbols to be a
+// single character (Individual_Constant / Operation_Symbol). With no signature
+// pool to borrow from, map each distinct constant/operation name onto its own
+// uppercase letter; relations and variables are left exactly as the model wrote
+// them. No 3-symbol shortage — the only bound is the 26-letter alphabet.
+function toSingleCharConstants(ast) {
+    const pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const forward = new Map();   // "kind:name" -> letter
+    const reverse = new Map();   // letter -> original name
+    let shortage = false;
+
+    const take = (key, name) => {
+        if (forward.has(key)) return forward.get(key);
+        if (pool.length === 0) { shortage = true; return name; }
+        const letter = pool.shift();
+        forward.set(key, letter);
+        reverse.set(letter, name);
+        return letter;
+    };
+    const clone = (node) => {
+        if (node == null || typeof node !== 'object') return node;
+        const copy = { ...node };
+        if (node.type === 'Constant') copy.constant = take(`C:${node.constant}`, node.constant);
+        else if (node.type === 'Operation') copy.operator = take(`O:${node.operator}`, node.operator);
+        for (const k of ['left', 'right', 'formula']) if (node[k] != null) copy[k] = clone(node[k]);
+        for (const k of ['arguments', 'variables', 'terms', 'formulas']) if (Array.isArray(node[k])) copy[k] = node[k].map(clone);
+        return copy;
+    };
+    return { clone: clone(ast), reverse, shortage };
+}
+
+async function crossCheckAntlr(ast) {
+    const { clone, reverse, shortage } = toSingleCharConstants(ast);
+    if (shortage) {
+        return { state: 'skipped',
+            message: 'Not cross-checked — more than 26 distinct names in one sentence.' };
+    }
+    const restore = makeRestore(reverse);
+    const res = await fetch('/api/parse/wellformed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: astToFormula(clone) }),
+    });
+    const data = await res.json();
+    if (!data.valid) {
+        return { state: 'disagree',
+            message: `ANTLR disagrees — it does not parse as well-formed: ${restore(data.error)}` };
+    }
+    if (data.type !== ast.type) {
+        return { state: 'disagree',
+            message: `ANTLR disagrees — it reads this as ${data.type}, the model produced ${ast.type}.` };
+    }
+    return { state: 'agree', message: `ANTLR agrees — well-formed ${data.type}.` };
+}
+
+// Run the cross-check and show its verdict. Fire-and-forget: it annotates its own
+// element when done and never blocks or overturns the model's result.
+async function showCrossCheck(ast) {
+    crossCheck.textContent = 'Cross-checking with ANTLR…';
+    crossCheck.dataset.state = 'pending';
+    try {
+        const { state, message } = await crossCheckAntlr(ast);
+        crossCheck.textContent = message;
+        crossCheck.dataset.state = state;
+    } catch (err) {
+        crossCheck.textContent = 'Cross-check unavailable: ' + (err?.message ?? err);
+        crossCheck.dataset.state = 'error';
     }
 }
 
@@ -228,67 +319,6 @@ function escapeHtml(s) {
     return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 }
 
-// The signature of defined symbols, loaded once from the server (reflects
-// signature.yml). Variables, equality, connectives and quantifiers are always allowed.
-let signaturePromise = null;
-function getSignature() {
-    if (!signaturePromise) {
-        signaturePromise = fetch('/api/admin/signature').then(r => r.json());
-    }
-    return signaturePromise;
-}
-
-// Clone the AST, renaming each relation / constant / operation symbol to one the
-// signature defines (relations R/S/T, constants P/Q/X/Z, operations by matching
-// arity), leaving variables untouched. Validation only cares that symbols are
-// defined and distinct, so the stand-ins preserve the formula's truth structure.
-// Returns the clone, a placeholder→original map, and a `shortage` kind if the
-// signature runs out of symbols.
-function adaptSymbols(ast, signature) {
-    const relations = [...signature.relations];
-    const constants = [...signature.constants];
-    const operations = new Map();   // arity -> [symbol, ...]
-    for (const op of signature.operations) {
-        if (!operations.has(op.arity)) operations.set(op.arity, []);
-        operations.get(op.arity).push(op.symbol);
-    }
-
-    const forward = new Map();       // "kind:name" -> placeholder
-    const reverse = new Map();       // placeholder -> original name
-    let shortage = null;
-
-    function take(pool, key, name, kind) {
-        if (forward.has(key)) return forward.get(key);
-        if (!pool || pool.length === 0) { shortage ??= kind; return name; }
-        const symbol = pool.shift();
-        forward.set(key, symbol);
-        reverse.set(symbol, name);
-        return symbol;
-    }
-
-    function clone(node) {
-        if (node == null || typeof node !== 'object') return node;
-        const copy = { ...node };
-        if (node.type === 'Relation') {
-            copy.relation = take(relations, `R:${node.relation}`, node.relation, 'relations');
-        } else if (node.type === 'Constant') {
-            copy.constant = take(constants, `C:${node.constant}`, node.constant, 'constants');
-        } else if (node.type === 'Operation') {
-            copy.operator = take(operations.get(node.arity), `O${node.arity}:${node.operator}`,
-                node.operator, `arity-${node.arity} operations`);
-        }
-        for (const key of ['left', 'right', 'formula']) {
-            if (node[key] != null) copy[key] = clone(node[key]);
-        }
-        for (const key of ['arguments', 'variables', 'terms', 'formulas']) {
-            if (Array.isArray(node[key])) copy[key] = node[key].map(clone);
-        }
-        return copy;
-    }
-
-    return { clone: clone(ast), reverse, shortage };
-}
-
 // a function that swaps placeholder characters back to their original symbols
 function makeRestore(reverse) {
     if (reverse.size === 0) return s => s;
@@ -304,7 +334,9 @@ form.addEventListener('submit', (e) => {
     if (!raw) return;
     const content = groupClauses(raw);
 
-    const system = SYSTEM_PROMPT + '\n\n' + JSON.stringify(globalThis.records, null, 2);
+    // Parse a sentence against the logic constructs only — not the meta types
+    // that describe the schema language itself (records.js `objects` group).
+    const system = SYSTEM_PROMPT + '\n\n' + JSON.stringify(globalThis.records.objects, null, 2);
     conversation = [
         { role: 'system', content: system },
         { role: 'user', content },
@@ -333,6 +365,8 @@ async function runParse() {
     toggle.hidden = true;
     truthButton.hidden = true;
     table.innerHTML = '';
+    crossCheck.textContent = '';
+    crossCheck.removeAttribute('data-state');
     try {
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             const label = attempt === 1 ? 'Thinking…' : `Re-checking… (attempt ${attempt})`;
@@ -358,6 +392,7 @@ async function runParse() {
                 toggle.hidden = false;
                 truthButton.hidden = false;
                 unloadModel();   // parse done — free the model from memory
+                showCrossCheck(ast);   // certify with ANTLR, independently (async)
                 return;
             }
             if (attempt === MAX_ATTEMPTS) break;
