@@ -80,6 +80,53 @@ body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+/* Business tab */
+.biz-intro { color: #555; font-size: 0.9rem; line-height: 1.5; margin: 0 0 0.75rem; }
+fieldset.biz-step { border: 1px solid #e1e6eb; border-radius: 8px; padding: 0.5rem 1rem 1rem; margin: 0 0 1rem; }
+fieldset.biz-step > legend { font-weight: 600; font-size: 0.72rem; color: #2d6cdf;
+    padding: 0 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.biz-help { color: #777; font-size: 0.82rem; line-height: 1.45; margin: 0.25rem 0 0.7rem; }
+.biz-bar label { font-size: 0.8rem; color: #555; display: inline-flex; gap: 0.3rem; align-items: center; }
+.biz-sep { flex: 1; }
+.panel button.primary { background: #2d6cdf; color: #fff; border: 1px solid #2d6cdf;
+    border-radius: 6px; padding: 0.35rem 0.85rem; cursor: pointer; }
+.panel button.primary:hover { background: #265fc4; }
+.biz-bar { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.biz-label { font-size: 0.8rem; color: #777; margin: 0.75rem 0 0.35rem; }
+#bizRuleForm { display: flex; gap: 0.4rem; }
+#bizRule { flex: 1; }
+#bizStatus:empty { display: none; }
+#bizStatus { white-space: pre-wrap; font-size: 0.85rem; margin: 0.6rem 0; }
+#bizStatus[data-state="ok"] { color: #1a7f37; }
+#bizStatus[data-state="bad"] { color: #cf222e; }
+
+#bizConfirm { border: 1px solid #d5dbe2; border-radius: 8px; padding: 0.75rem 1rem 1rem; margin: 0.5rem 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.chip, .rel { display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid #d5dbe2;
+    border-radius: 6px; padding: 0.15rem 0.3rem; background: #fafbfc; }
+.chip-new { border-color: #2d6cdf; }
+.chip input, .rel input { border: none; background: transparent; font-size: 0.85rem; padding: 0.15rem; }
+.chip .t-name { width: 10ch; }
+.rel .r-name { width: 9ch; } .rel .r-of { width: 16ch; }
+.rel-of { color: #999; font-size: 0.75rem; }
+.chip-x { border: none; background: transparent; color: #999; cursor: pointer; padding: 0 0.2rem; }
+.chip-x:hover { color: #cf222e; }
+.chip-add { border: 1px dashed #bbb; background: transparent; border-radius: 6px; color: #2d6cdf;
+    cursor: pointer; font-size: 0.8rem; padding: 0.2rem 0.5rem; }
+
+#bizView h3 { font-size: 0.85rem; margin: 0.9rem 0 0.3rem; color: #333; }
+#bizView .tag { display: inline-block; background: #eef2fb; color: #2d6cdf; border-radius: 10px;
+    padding: 0.1rem 0.5rem; font-size: 0.85rem; margin: 0 0.2rem 0.2rem 0; }
+#bizView .rule { margin: 0.25rem 0 0.6rem; }
+#bizView .ast-tree { margin: 0.3rem 0 0; padding: 0.5rem 0.75rem; background: #f6f8fa;
+    border-radius: 6px; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.82rem; line-height: 1.4; white-space: pre; overflow-x: auto; }
+#bizView .biz-json { padding: 1rem; border: 1px solid #d5dbe2; border-radius: 8px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+#bizView .muted { color: #999; font-size: 0.8rem; }
+#bizView .ok { color: #1a7f37; } #bizView .bad, .bad { color: #cf222e; } .ok { color: #1a7f37; }
+
 /* ANTLR cross-check verdict on the Parse tab */
 .cross-check:empty { display: none; }
 .cross-check {

@@ -12,6 +12,7 @@
 <div class="tabs" role="tablist" aria-label="logic4j sections">
     <button class="tab" role="tab" id="tab-dsl" aria-controls="panel-dsl" aria-selected="true">DSL</button>
     <button class="tab" role="tab" id="tab-parse" aria-controls="panel-parse" aria-selected="false">Parse</button>
+    <button class="tab" role="tab" id="tab-business" aria-controls="panel-business" aria-selected="false">Business</button>
 </div>
 
 <!-- DSL tab — record-type browser, built by dsl.js -->
@@ -44,9 +45,66 @@
     <div id="parseTable" aria-live="polite"></div>
 </section>
 
+<!-- Business tab — grow a domain from plain-English rules: add a rule, confirm the
+     types & relations the model finds, turn them into ASTs, and save to a file -->
+<section class="panel" id="panel-business" role="tabpanel" aria-labelledby="tab-business" hidden>
+    <p class="biz-intro">Teach the app a business domain in plain English. Each rule you add, the model
+        picks out its <b>types</b> (things like <i>rental period</i>) and <b>relations</b> (like <i>contains</i>)
+        for you to confirm — then it all saves to a file.</p>
+    <pre id="bizStatus" aria-live="polite"></pre>
+
+    <fieldset class="biz-step">
+        <legend>Knowledge base</legend>
+        <div class="biz-bar">
+            <label>Name <input id="bizName" type="text" autocomplete="off" placeholder="e.g. rental-pricing"></label>
+            <button id="bizNew" type="button">New</button>
+            <button id="bizSave" type="button">Save</button>
+            <span class="biz-sep"></span>
+            <label>Open <select id="bizList" aria-label="Saved knowledge bases"><option value="">— saved —</option></select></label>
+            <button id="bizLoad" type="button">Load</button>
+        </div>
+    </fieldset>
+
+    <fieldset class="biz-step">
+        <legend>Step 1 · Add a rule</legend>
+        <p class="biz-help">Write one rule in plain English and press Analyse. The model proposes the
+            types and relations it finds; nothing is added until you confirm.</p>
+        <form id="bizRuleForm">
+            <input id="bizRule" type="text" autocomplete="off"
+                   placeholder="e.g. If the rental period contains a Saturday, add 10% to discount">
+            <button type="submit" class="primary">Analyse</button>
+        </form>
+
+        <!-- confirmation panel: the model's proposed types & relations, for the user to confirm -->
+        <div id="bizConfirm" hidden>
+            <p class="biz-help">Confirm what the model found — edit, remove, or add — then add the rule:</p>
+            <p class="biz-label">Types</p>
+            <div id="bizTypes" class="chips"></div>
+            <p class="biz-label">Relations</p>
+            <div id="bizRelations" class="chips"></div>
+            <div class="biz-bar">
+                <button id="bizConfirmAdd" type="button" class="primary">Confirm &amp; add rule</button>
+                <button id="bizCancel" type="button">Cancel</button>
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="biz-step">
+        <legend>Step 2 · Your domain</legend>
+        <p class="biz-help">The types, relations and rules you've confirmed. Turn the rules into
+            structured ASTs, or view the raw file that gets saved.</p>
+        <div class="biz-bar">
+            <button id="bizConvert" type="button">Convert rules to AST</button>
+            <button id="bizToggleView" type="button">Show JSON</button>
+        </div>
+        <div id="bizView"></div>
+    </fieldset>
+</section>
+
 <script src="tabs.js" defer></script>
 <script src="dsl/records.js" defer></script>
 <script src="dsl/dsl.js" defer></script>
 <script src="parse/parse.js" type="module"></script>
+<script src="business/business.js" type="module"></script>
 </body>
 </html>

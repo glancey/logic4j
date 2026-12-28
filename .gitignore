@@ -4,3 +4,6 @@ target/
 *.iml
 .vscode/
 .DS_Store
+
+# user-authored DSLs saved via /api/dsl (un-ignore to version them)
+dsls/

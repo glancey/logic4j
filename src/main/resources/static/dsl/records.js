@@ -225,7 +225,7 @@ const records = (() => {
     // Operators overload on operand sorts (e.g. "+" on Numbers vs Date+Duration).
     // This machinery stays OUT of `objects`, so the FOL prompt the model receives
     // does NOT grow — a business DSL ships only the sorts/operators it uses.
-    const SORTS = ["Number", "Integer", "Boolean", "Date", "Duration", "Money", "Text"];
+    const SORTS = ["Number", "Integer", "Boolean", "Date", "Duration", "Money", "Percentage", "Text"];
 
     const op = (symbol, operands, result) => ({ symbol, operands, result });
     const theory = [
@@ -307,9 +307,16 @@ const records = (() => {
     const PRIMITIVES = new Set(["text", "Number", ...SORTS]);  // sorts are primitive types too
     const TYPE_PREFIXES = ["list of ", "reference to "];  // X-of-Y type constructors
 
-    const validate = () => {
+    // validate() checks the built-in model. A DSL (reading B) adds its own record
+    // types and sorts: pass them as `extra` (a name->Record Type map) and
+    // `extraSorts`, and types resolve across built-ins ∪ the DSL. With no args it
+    // validates just the built-in model, as before.
+    const validate = (extra = null, extraSorts = []) => {
         const problems = [];
-        const typeNames = new Set(Object.values(all).map(r => r.settings.name));
+        const universe = extra ? { ...all, ...extra } : all;
+        const target = extra ?? all;   // what we actually walk (resolving against the universe)
+        const typeNames = new Set(Object.values(universe).map(r => r.settings.name));
+        const primitives = new Set([...PRIMITIVES, ...extraSorts]);
         const concepts = new Set(Object.values(meta).map(m => m.settings.name));
         const metaByConcept = {};
         for (const m of Object.values(meta)) metaByConcept[m.settings.name] = m;
@@ -321,7 +328,7 @@ const records = (() => {
         };
         const resolves = type => {
             const t = baseType(type);
-            return PRIMITIVES.has(t) || typeNames.has(t);
+            return primitives.has(t) || typeNames.has(t);
         };
         const present = (settings, name) => settings[name] !== undefined;
 
@@ -366,7 +373,7 @@ const records = (() => {
             applyRules(obj, label);
         };
 
-        for (const [key, record] of Object.entries(all)) {
+        for (const [key, record] of Object.entries(target)) {
             if (record.concept !== "Record Type") {
                 problems.push(`${key}: top-level object is not a Record Type`);
                 continue;
@@ -393,18 +400,27 @@ const records = (() => {
     // the truth table for arithmetic DSLs (a truth table can't enumerate Numbers).
     // (An Attribute Reference would resolve to its attribute's declared sort; left
     // out of this sketch.)
-    const typeCheck = (node) => {
+    // Sort-check a typed instance against built-ins ∪ a DSL's own sorts/theory
+    // (pass the `dsl`; omit it to use just the built-in theory).
+    const typeCheck = (node, dsl = null) => {
         const problems = [];
-        const LITERAL_SORT = {
-            Number_Literal: "Number", Duration_Literal: "Duration",
-            Date_Literal: "Date", Money_Literal: "Money"
+        const sorts = dsl?.sorts?.length ? [...SORTS, ...dsl.sorts] : SORTS;
+        const sigs = dsl?.theory?.length ? [...theory, ...dsl.theory] : theory;
+        // A literal's sort is read from its name by convention — "<Sort>_Literal"
+        // denotes the sort "<Sort>" (it must be a declared sort). So a new scalar
+        // type needs only a sort entry, its operator signatures, and a
+        // conventionally-named literal — typeCheck itself never changes.
+        const litSort = (type) => {
+            const m = /^(.+)_Literal$/.exec(type ?? "");
+            return m && sorts.includes(m[1]) ? m[1] : null;
         };
         const sortOf = (n) => {
             if (n == null || typeof n !== "object") return null;
-            if (LITERAL_SORT[n.type]) return LITERAL_SORT[n.type];
+            const lit = litSort(n.type);
+            if (lit) return lit;
             if (n.type === "Apply") {
                 const l = sortOf(n.left), r = sortOf(n.right);
-                const sig = theory.find(s => s.symbol === n.operator
+                const sig = sigs.find(s => s.symbol === n.operator
                     && s.operands[0] === l && s.operands[1] === r);
                 if (!sig) {
                     problems.push(`operator "${n.operator}" has no signature for (${l}, ${r})`);
@@ -416,6 +432,38 @@ const records = (() => {
             return null;
         };
         return { sort: sortOf(node), problems };
+    };
+
+    // --- a DSL as a saved value (reading B) ---------------------------------
+    // The unit the user builds and saves to a file. It grows from plain-English
+    // rules: the model proposes the TYPES (domain entities, e.g. "rental period")
+    // and RELATIONS (predicates, e.g. "contains") each rule uses, the user
+    // confirms them, and they accumulate here. A relation's `of` lists the types
+    // (or built-in sorts) it relates. All JSON — references are by name.
+    const emptyDsl = (name) => ({ name, types: [], relations: [], rules: [] });
+
+    // Certify an elicited DSL: every relation's argument types must be a known
+    // type or a built-in sort, and every rule may reference only declared types
+    // and relations. Returns the problem list (empty when consistent).
+    const validateDsl = (dsl) => {
+        const problems = [];
+        const types = new Set([...(dsl.types ?? []), ...SORTS]);
+        const relations = new Set((dsl.relations ?? []).map(r => r.name));
+        (dsl.relations ?? []).forEach(rel => {
+            (rel.of ?? []).forEach(t => {
+                if (!types.has(t))
+                    problems.push(`relation "${rel.name}": argument type "${t}" is not a known type`);
+            });
+        });
+        (dsl.rules ?? []).forEach((rule, i) => {
+            (rule.types ?? []).forEach(t => {
+                if (!types.has(t)) problems.push(`rule ${i + 1}: uses undeclared type "${t}"`);
+            });
+            (rule.relations ?? []).forEach(name => {
+                if (!relations.has(name)) problems.push(`rule ${i + 1}: uses undeclared relation "${name}"`);
+            });
+        });
+        return problems;
     };
 
     // `all` is the pure map of record types the DSL-browser tab enumerates (the
@@ -435,6 +483,8 @@ const records = (() => {
     Object.defineProperty(all, "build", { value: build, enumerable: false });
     Object.defineProperty(all, "validate", { value: validate, enumerable: false });
     Object.defineProperty(all, "typeCheck", { value: typeCheck, enumerable: false });
+    Object.defineProperty(all, "emptyDsl", { value: emptyDsl, enumerable: false });
+    Object.defineProperty(all, "validateDsl", { value: validateDsl, enumerable: false });
     return all;
 })();
 
