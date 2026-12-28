@@ -178,11 +178,20 @@ function renderSummary(note) {
     const typeList = dsl.types.map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
     const relList = dsl.relations.map(r =>
         `<div><code>${esc(r.name)}(${(r.of ?? []).map(esc).join(', ')})</code></div>`).join('');
+    const antlrLine = r => {
+        if (!r.antlr) return '';
+        const cls = r.antlr.ok ? 'ok' : 'bad';
+        const msg = r.antlr.ok
+            ? `ANTLR agrees — well-formed ${esc(r.antlr.detail)}`
+            : `ANTLR disagrees — ${esc(r.antlr.detail)}`;
+        return `<div class="antlr ${cls}">${msg}<div class="muted">skeleton: ${esc(r.antlr.fol)}</div></div>`;
+    };
     const ruleList = dsl.rules.map((r, i) =>
         `<div class="rule"><b>${i + 1}.</b> ${esc(r.english)}`
         + (r.ast ? ' <span class="tag">AST</span>' : '')
         + `<div class="muted">types: ${r.types.map(esc).join(', ') || '—'} · relations: ${r.relations.map(esc).join(', ') || '—'}</div>`
         + (r.ast ? `<pre class="ast-tree">${esc(renderAstTree(r.ast))}</pre>` : '')
+        + antlrLine(r)
         + `</div>`).join('');
     viewEl.innerHTML = noteHtml
         + section('Types', typeList)
@@ -205,15 +214,22 @@ function convertPrompt() {
     const rels = dsl.relations.map(r => `${r.name}(${(r.of ?? []).join(', ')})`);
     return [
         'Convert ONE business rule into an AST using ONLY the vocabulary below. Respond with ONLY JSON, no prose.',
-        'For an "if X then Y" rule use {"if":<expr>,"then":<expr>}; otherwise just <expr>.',
+        'If the sentence says "if … then …" (or "when … , …"), the TOP-LEVEL node MUST be',
+        '{"if":<condition>,"then":<consequence>} — the condition and the consequence are separate',
+        'sub-expressions. NEVER make the whole rule a single Apply, and never use "if"/"then"/"implies"',
+        'as an operator. A rule with no condition is just <expr>.',
         '<expr> is one of:',
-        '  {"type":"Apply","operator":"<relation name>","left":<expr>,"right":<expr>}',
+        '  {"type":"Apply","operator":"<relation name>","left":<expr>,"right":<expr>}  — ONE relation',
         '  {"type":"Ref","name":"<type name>"}  — a domain type/entity',
         '  a literal: {"type":"Number_Literal","value":n} | {"type":"Percentage_Literal","value":n} |',
         '    {"type":"Money_Literal","value":n,"currency":"$"} | {"type":"Duration_Literal","value":n,"unit":"days"} | {"type":"Date_Literal","value":"..."}',
         'Types: ' + types.join(', '),
         'Relations (use the name as the operator): ' + (rels.join('; ') || '(none)'),
-        'Use ONLY these names; do not invent operators or types.'
+        'Use ONLY these names; do not invent operators or types.',
+        'Example (shape only — use YOUR vocabulary):',
+        '"If the booking spans a holiday, then a fee of 10% is added to the total" =>',
+        '{"if":{"type":"Apply","operator":"spans","left":{"type":"Ref","name":"booking"},"right":{"type":"Ref","name":"holiday"}},'
+        + '"then":{"type":"Apply","operator":"add","left":{"type":"Percentage_Literal","value":10},"right":{"type":"Ref","name":"total"}}}'
     ].join('\n');
 }
 
@@ -227,6 +243,62 @@ async function convertRule(rule) {
     return parseJson(content);
 }
 
+// --- ANTLR cross-check on the rule's logical skeleton -------------------------
+// ANTLR only parses first-order logic, so we render the rule's *structure* to FOL
+// (if -> "→", and/or -> connectives, each relation -> name(args), and every Ref /
+// literal -> an opaque single-letter constant — quantities are not interpreted)
+// and have the server's grammar confirm that skeleton is well-formed. It is an
+// independent witness of the rule's logical shape, separate from the type checker.
+const CONNECTIVES = { and: '∧', or: '∨', '&&': '∧', '||': '∨', implies: '→' };
+
+function ruleToFol(ast) {
+    const pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const consts = new Map();
+    const konst = key => {
+        if (!consts.has(key)) consts.set(key, pool.length ? pool.shift() : 'Z');
+        return consts.get(key);
+    };
+    const relName = op => {
+        const id = String(op ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        return /^[a-z]/.test(id) ? id : 'r' + (id || '0');
+    };
+    const term = n => {
+        if (n == null || typeof n !== 'object') return konst('v:' + n);
+        if (n.type === 'Ref') return konst('R:' + n.name);
+        if (/_Literal$/.test(n.type ?? '')) return konst('L:' + JSON.stringify(n));
+        return expr(n);   // a nested application in term position (ANTLR may reject)
+    };
+    const expr = n => {
+        if (n == null || typeof n !== 'object') return konst('v:' + n);
+        if (n.if !== undefined || n.then !== undefined) {
+            return `(${n.if !== undefined ? expr(n.if) : 'p(X)'} → ${n.then !== undefined ? expr(n.then) : 'p(X)'})`;
+        }
+        if (n.type === 'Apply') {
+            const c = CONNECTIVES[String(n.operator ?? '').toLowerCase()];
+            if (c) return `(${expr(n.left)} ${c} ${expr(n.right)})`;
+            const args = [n.left, n.right].filter(x => x !== undefined).map(term);
+            return `${relName(n.operator)}(${args.join(', ')})`;
+        }
+        return term(n);
+    };
+    return expr(ast);
+}
+
+async function crossCheckRule(rule) {
+    if (!rule.ast) return null;
+    const fol = ruleToFol(rule.ast);
+    try {
+        const res = await fetch('/api/parse/wellformed', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ input: fol }),
+        });
+        const data = await res.json();
+        return { ok: !!data.valid, detail: data.valid ? data.type : data.error, fol };
+    } catch (err) {
+        return { ok: false, detail: String(err?.message ?? err), fol };
+    }
+}
+
 $('bizConvert').addEventListener('click', async () => {
     const todo = dsl.rules.filter(r => !r.ast);
     if (!dsl.rules.length) { status('no rules to convert yet', ''); return; }
@@ -234,8 +306,11 @@ $('bizConvert').addEventListener('click', async () => {
     let done = 0;
     for (const rule of todo) {
         status(`Converting ${done + 1} / ${todo.length}…`);
-        try { rule.ast = await convertRule(rule); done++; }
-        catch (err) { status('✗ ' + (err?.message ?? err), 'bad'); renderSummary(); return; }
+        try {
+            rule.ast = await convertRule(rule);
+            rule.antlr = await crossCheckRule(rule);   // ANTLR cross-check the skeleton
+            done++;
+        } catch (err) { status('✗ ' + (err?.message ?? err), 'bad'); renderSummary(); return; }
     }
     status(`✓ converted ${done} rule(s) to AST`, 'ok');
     renderSummary();
