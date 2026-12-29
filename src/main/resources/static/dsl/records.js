@@ -13,9 +13,14 @@ const records = (() => {
         settings: { name, attributes }
     });
 
-    const attribute = (name, type) => ({
+    // A plain Data Attribute carries a name and a type, and optionally an
+    // initial_value — a starting value of its OWN type (a Number, a Date range, …),
+    // e.g. discount: Percentage with initial_value 0, which rules then adjust.
+    const attribute = (name, type, initialValue) => ({
         concept: "Data Attribute",
-        settings: { name, type }
+        settings: initialValue === undefined
+            ? { name, type }
+            : { name, type, initial_value: initialValue }
     });
 
     // rules — each is just another Data Attribute in the list, carrying a
@@ -99,9 +104,9 @@ const records = (() => {
         attribute("attributes", "list of Data Attribute")
     ]);
 
-    // An Attribute Reference is a pointer to a Data Attribute, held by name (see
-    // the ref() helper). It lets one attribute's definition mention another —
-    // e.g. a derived value computed from a sibling attribute.
+    // An Attribute Reference is a named value whose settings.attribute.ref is the
+    // name of some Data Attribute (see the ref() helper). It lets a rule or a
+    // derived value mention a data model's attribute — e.g. the discount field.
     const attributeReference = recordType("Attribute Reference", [
         attribute("attribute", "reference to Data Attribute")
     ]);
@@ -113,8 +118,9 @@ const records = (() => {
     // the generator honours it when checking LLM-proposed attributes.
     const dataAttribute = recordType("Data Attribute", [
         attribute("name", "text"),
-        attribute("type", "text"),         // names a Record Type or a primitive
-        attribute("constraint", "text"),   // present instead of type, on rules
+        attribute("type", "text"),            // names a Record Type or a primitive
+        attribute("initial_value", "value"),  // optional; a value of THIS attribute's own type
+        attribute("constraint", "text"),      // present instead of type, on rules
         exactlyOneOf(["type", "constraint"]),
         oneOf("constraint", ["one of", "greater than", "size equals", "format", "exactly one of"])
     ]);
@@ -297,14 +303,16 @@ const records = (() => {
     // open so the generator can grow the language:
     //   1. concept — every object's concept must be named by a meta record type;
     //   2. structure — a Data Attribute's type must resolve to a primitive or
-    //      record type; an Attribute Reference must name a *sibling* attribute of
-    //      the record type it sits in (references are scoped, not global);
+    //      record type; an Attribute Reference's `ref` must name SOME declared Data
+    //      Attribute anywhere in the model (not scoped to siblings);
     //   3. rules — the declared rules of each object's meta type are interpreted
     //      and applied to the object, so an invariant like "type OR constraint,
     //      never both" is enforced because it is declared, not hand-coded here.
     // Returns the problem list (empty when well-formed) — the meta-validator the
     // DSL generator runs over LLM-proposed record types.
-    const PRIMITIVES = new Set(["text", "Number", ...SORTS]);  // sorts are primitive types too
+    // "value" = a literal of the enclosing attribute's own declared type (used by
+    // initial_value, whose concrete type is whatever that attribute's `type` names).
+    const PRIMITIVES = new Set(["text", "Number", "value", ...SORTS]);  // sorts are primitive types too
     const TYPE_PREFIXES = ["list of ", "reference to "];  // X-of-Y type constructors
 
     // validate() checks the built-in model. A DSL (reading B) adds its own record
@@ -320,6 +328,13 @@ const records = (() => {
         const concepts = new Set(Object.values(meta).map(m => m.settings.name));
         const metaByConcept = {};
         for (const m of Object.values(meta)) metaByConcept[m.settings.name] = m;
+
+        // every Data Attribute name anywhere in the model — an Attribute Reference's
+        // `ref` must name one of these (any Data Attribute, not just a sibling).
+        const attrNames = new Set();
+        for (const rec of Object.values(universe))
+            for (const a of (rec.settings.attributes ?? []))
+                if (a.concept === "Data Attribute") attrNames.add(a.settings.name);
 
         const baseType = type => {
             for (const p of TYPE_PREFIXES)
@@ -353,22 +368,26 @@ const records = (() => {
         };
 
         // layers 1 + 2 per concept; adding a concept adds a meta type and a case
-        const check = (obj, recordName, siblings) => {
+        const check = (obj, recordName) => {
             const label = `${recordName}.${obj.settings?.name ?? obj.settings?.attribute?.ref ?? "?"}`;
             if (!concepts.has(obj.concept)) {
                 problems.push(`${label}: unknown concept "${obj.concept}"`);
                 return;
             }
             if (obj.concept === "Data Attribute") {
-                const { type } = obj.settings;
+                const { type, initial_value } = obj.settings;
                 if (type !== undefined && !resolves(type))
                     problems.push(`${label}: type "${type}" resolves to no primitive or record type`);
+                // a derived initial value is itself a concept object (e.g. an
+                // Attribute Reference) — recurse so it is certified wherever it appears
+                if (initial_value && typeof initial_value === "object" && initial_value.concept)
+                    check(initial_value, label);
             } else if (obj.concept === "Attribute Reference") {
                 const target = obj.settings.attribute?.ref;
                 if (typeof target !== "string")
                     problems.push(`${label}: Attribute Reference must name its target by string, got ${typeof target}`);
-                else if (!siblings.has(target))
-                    problems.push(`${label}: Attribute Reference "${target}" resolves to no sibling attribute of ${recordName}`);
+                else if (!attrNames.has(target))
+                    problems.push(`${label}: Attribute Reference "${target}" names no Data Attribute`);
             }
             applyRules(obj, label);
         };
@@ -378,13 +397,7 @@ const records = (() => {
                 problems.push(`${key}: top-level object is not a Record Type`);
                 continue;
             }
-            // references resolve against the sibling Data Attributes of this record
-            const siblings = new Set(
-                record.settings.attributes
-                    .filter(a => a.concept === "Data Attribute")
-                    .map(a => a.settings.name)
-            );
-            for (const attr of record.settings.attributes) check(attr, record.settings.name, siblings);
+            for (const attr of record.settings.attributes) check(attr, record.settings.name);
         }
         return problems;
     };
