@@ -60,6 +60,37 @@ h1 { margin-bottom: 0.25rem; }
     overflow-x: auto;
 }
 
+/* Data tab — authoring record types from English (reuses .biz-* chrome) */
+#dataStatus:empty { display: none; }
+#dataStatus { white-space: pre-wrap; font-size: 0.85rem; margin: 0.6rem 0; }
+#dataStatus[data-state="ok"] { color: #1a7f37; }
+#dataStatus[data-state="bad"] { color: #cf222e; }
+#dataForm { display: flex; gap: 0.4rem; align-items: flex-start; }
+#dataText { flex: 1; font: inherit; padding: 0.4rem 0.5rem; border: 1px solid #d5dbe2; border-radius: 6px; resize: vertical; }
+#dataConfirm { border: 1px solid #d5dbe2; border-radius: 8px; padding: 0.75rem 1rem 1rem; margin: 0.75rem 0 0; }
+.data-name { font-size: 0.8rem; color: #555; display: inline-flex; gap: 0.3rem; align-items: center; margin-bottom: 0.5rem; }
+.attr-row { display: flex; align-items: center; gap: 0.4rem; margin: 0.25rem 0; }
+.attr-row input { font-size: 0.9rem; padding: 0.25rem 0.4rem; border: 1px solid #d5dbe2; border-radius: 6px; }
+.attr-row .a-name { width: 16ch; } .attr-row .a-type { width: 18ch; }
+.attr-sep { color: #999; }
+.attr-row .shared-tag { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em;
+    color: #1a7f37; background: #e9f5ec; border-radius: 10px; padding: 0.05rem 0.4rem; }
+#dataProblems:empty { display: none; }
+#dataProblems { font-size: 0.82rem; margin: 0.5rem 0 0; line-height: 1.5; }
+#dataModel h3.sect { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+    color: #777; margin: 0.9rem 0 0.4rem; }
+#dataModel h3.sect:first-child { margin-top: 0; }
+#dataModel .pool-attr { margin: 0.15rem 0; }
+#dataModel .rec-card { border: 1px solid #e1e6eb; border-radius: 8px; padding: 0.5rem 0.9rem 0.7rem; margin: 0 0 0.6rem; }
+#dataModel .rec-card h3 { font-size: 0.9rem; margin: 0 0 0.4rem; color: #2d6cdf; }
+#dataModel .rec-card code { font-size: 0.88rem; }
+#dataModel .tag { display: inline-block; background: #eef2fb; color: #2d6cdf; border-radius: 10px;
+    padding: 0.1rem 0.5rem; font-size: 0.85rem; margin: 0 0.2rem 0.2rem 0; }
+#dataModel .muted { color: #999; font-size: 0.82rem; }
+#dataModel .biz-json { padding: 1rem; border: 1px solid #d5dbe2; border-radius: 8px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* Business tab */
 .biz-intro { color: #555; font-size: 0.9rem; line-height: 1.5; margin: 0 0 0.75rem; }
 fieldset.biz-step { border: 1px solid #e1e6eb; border-radius: 8px; padding: 0.5rem 1rem 1rem; margin: 0 0 1rem; }

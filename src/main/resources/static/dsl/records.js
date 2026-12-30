@@ -99,6 +99,13 @@ const records = (() => {
     // writes. The set is open: a new concept is a new meta record type here plus
     // one clause in validate(); nothing else in the model changes.
 
+    // A Record Type's attributes list holds Data Attributes. A Data Attribute may be
+    // defined in place, or defined once standalone and shared by several Record Types:
+    // in the generated JavaScript each attribute is a `const`, and a record's
+    // attributes list references those consts by name (plain reference, so the same
+    // Data Attribute object appears in each record). This is NOT the Attribute
+    // Reference concept — `ref`/Attribute Reference is a distinct construct, used only
+    // where a value points AT an attribute, never to list a record's fields.
     const metaRecordType = recordType("Record Type", [
         attribute("name", "text"),
         attribute("attributes", "list of Data Attribute")
@@ -331,10 +338,15 @@ const records = (() => {
 
         // every Data Attribute name anywhere in the model — an Attribute Reference's
         // `ref` must name one of these (any Data Attribute, not just a sibling).
+        // Definitions come from two places: Data Attributes nested in a record's
+        // attributes list, AND Data Attributes declared standalone at the top level
+        // (a shared attribute many Record Types can reference by name).
         const attrNames = new Set();
-        for (const rec of Object.values(universe))
+        for (const rec of Object.values(universe)) {
+            if (rec.concept === "Data Attribute") attrNames.add(rec.settings.name);
             for (const a of (rec.settings.attributes ?? []))
                 if (a.concept === "Data Attribute") attrNames.add(a.settings.name);
+        }
 
         const baseType = type => {
             for (const p of TYPE_PREFIXES)
@@ -393,11 +405,15 @@ const records = (() => {
         };
 
         for (const [key, record] of Object.entries(target)) {
-            if (record.concept !== "Record Type") {
-                problems.push(`${key}: top-level object is not a Record Type`);
-                continue;
+            if (record.concept === "Record Type") {
+                for (const attr of record.settings.attributes) check(attr, record.settings.name);
+            } else if (record.concept === "Data Attribute") {
+                // a shared Data Attribute defined standalone, so other Record Types
+                // can carry an Attribute Reference to it in their attributes list
+                check(record, key);
+            } else {
+                problems.push(`${key}: top-level object is not a Record Type or Data Attribute`);
             }
-            for (const attr of record.settings.attributes) check(attr, record.settings.name);
         }
         return problems;
     };

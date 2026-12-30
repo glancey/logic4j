@@ -11,6 +11,7 @@
 
 <div class="tabs" role="tablist" aria-label="logic4j sections">
     <button class="tab" role="tab" id="tab-dsl" aria-controls="panel-dsl" aria-selected="true">DSL</button>
+    <button class="tab" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="false">Data</button>
     <button class="tab" role="tab" id="tab-business" aria-controls="panel-business" aria-selected="false">Business</button>
 </div>
 
@@ -20,6 +21,58 @@
         <nav class="dsl-menu" id="dslMenu" aria-label="Record types"></nav>
         <pre class="dsl-view" id="dslView">Select a record type to pretty-print it.</pre>
     </div>
+</section>
+
+<!-- Data tab — author record types (data models) from plain English. You describe a
+     kind of thing; the model turns it into a Record Type: a name and its Data
+     Attributes (plain fields). Rules/constraints are NOT data and are dropped. -->
+<section class="panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+    <p class="biz-intro">Describe a kind of thing in plain English — the model turns it into a
+        <b>record type</b>: a name and its <b>data attributes</b> (each a field with a type).
+        Rules and constraints are not data, so they're left out. Confirm the fields, then add it
+        to your data model.</p>
+    <pre id="dataStatus" aria-live="polite"></pre>
+
+    <fieldset class="biz-step">
+        <legend>Step 1 · Describe a record type</legend>
+        <p class="biz-help">e.g. “A customer has a name, an email, a date of birth and a loyalty tier.”
+            Press Parse; nothing is added until you confirm.</p>
+        <form id="dataForm">
+            <textarea id="dataText" rows="3" autocomplete="off"
+                      placeholder="A customer has a name, an email, a date of birth and a loyalty tier."></textarea>
+            <button type="submit" class="primary">Parse</button>
+        </form>
+        <button id="dataNewType" type="button" class="chip-add">+ record type (blank)</button>
+
+        <!-- confirmation editor: the model's proposed record type, fully editable -->
+        <div id="dataConfirm" hidden>
+            <p class="biz-help">Confirm the record type — rename it, fix a type, add or remove a
+                field — then add it:</p>
+            <label class="data-name">Name <input id="dataName" type="text" autocomplete="off" placeholder="RecordType"></label>
+            <div id="dataAttrs"></div>
+            <datalist id="dataTypeOptions"></datalist>
+            <datalist id="dataAttrNames"></datalist>
+            <p id="dataProblems" class="bad" aria-live="polite"></p>
+            <div class="biz-bar">
+                <button id="dataAdd" type="button" class="primary">Add to model</button>
+                <button id="dataCancel" type="button">Cancel</button>
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="biz-step">
+        <legend>Step 2 · Your data model</legend>
+        <p class="biz-help">The record types you've confirmed. Attributes are shared — defined once,
+            named by each record that uses them. Export as JavaScript (each attribute and record a
+            <code>const</code>).</p>
+        <div class="biz-bar">
+            <button id="dataToggleView" type="button">Show JS</button>
+            <span class="biz-sep"></span>
+            <label>File <input id="dataFile" type="text" value="data-model" autocomplete="off"></label>
+            <button id="dataSave" type="button" class="primary">Save .js</button>
+        </div>
+        <div id="dataModel"></div>
+    </fieldset>
 </section>
 
 
@@ -82,6 +135,7 @@
 <script src="tabs.js" defer></script>
 <script src="dsl/records.js" defer></script>
 <script src="dsl/dsl.js" defer></script>
+<script src="data/data.js" type="module"></script>
 <script src="business/business.js" type="module"></script>
 </body>
 </html>
